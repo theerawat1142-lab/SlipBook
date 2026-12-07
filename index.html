@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="SlipBook">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>SlipBook</title>
+<style>
+:root{
+  --bg:#f4f6f8; --card:#ffffff; --text:#16202a; --muted:#566676; --line:#e1e6ec;
+  --brand:#0f766e; --brand-ink:#ffffff; --inc:#15803d; --exp:#c2410c; --danger:#b91c1c;
+  --soft:#eef2f5; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0e1419; --card:#17202a; --text:#e8eef3; --muted:#9aabba; --line:#27333f;
+    --brand:#2dd4bf; --brand-ink:#04211e; --inc:#4ade80; --exp:#fb923c; --danger:#f87171;
+    --soft:#1f2a35; --shadow:none; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:16px/1.45 -apple-system,"SF Pro Text","Thonburi",system-ui,sans-serif;
+  padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom)) 0;-webkit-text-size-adjust:100%}
+#app{max-width:520px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 0 8px}
+h1{font-size:22px;margin:0;letter-spacing:-.2px}
+.hbtns{display:flex;gap:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+.icon-btn{min-width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+  display:inline-flex;align-items:center;justify-content:center;padding:0 12px;cursor:pointer;font-weight:600}
+.icon-btn:active{transform:scale(.97)}
+.card{background:var(--card);border-radius:16px;box-shadow:var(--shadow);border:1px solid var(--line);padding:14px;margin:12px 0}
+.datebar{display:flex;align-items:center;gap:8px;margin:6px 0}
+.datebar .navbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:22px;cursor:pointer}
+.datepick{position:relative;flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+  display:flex;align-items:center;justify-content:center;font-weight:600}
+.datepick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 10px 12px;box-shadow:var(--shadow)}
+.tile small{display:block;color:var(--muted);font-size:12px}
+.tile b{display:block;font-size:16px;margin-top:2px;font-variant-numeric:tabular-nums;word-break:break-all}
+.inc{color:var(--inc)} .exp{color:var(--exp)}
+.list{margin:0;padding:0;list-style:none}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:12px;margin:8px 0;cursor:pointer;min-height:56px}
+.row .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.row .main{flex:1;min-width:0}
+.row .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{color:var(--muted);font-size:13px}
+.row .amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{color:var(--muted);text-align:center;padding:28px 8px}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;gap:3px;margin:8px 0}
+.seg button{flex:1;min-height:40px;border:0;background:transparent;border-radius:10px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--text);box-shadow:var(--shadow)}
+label.f{display:block;margin:10px 0 0;font-size:13px;color:var(--muted)}
+.in{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:10px 12px;margin-top:4px;font-size:16px}
+textarea.in{min-height:140px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{width:100%;min-height:48px;border-radius:12px;border:0;background:var(--brand);color:var(--brand-ink);font-weight:700;cursor:pointer;margin-top:14px}
+.btn.alt{background:var(--soft);color:var(--text);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--danger);border:1px solid var(--danger)}
+.btn:disabled{opacity:.55}
+.muted{color:var(--muted);font-size:13px}
+.charttitle{font-weight:700;margin:0 0 8px;font-size:15px}
+.legend{margin:10px 0 0;padding:0;list-style:none}
+.legend li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.legend li:first-child{border-top:0}
+.legend .sw{width:12px;height:12px;border-radius:3px;flex:none}
+.legend .n{flex:1}
+.legend .v{font-variant-numeric:tabular-nums;font-weight:600}
+.legend .p{color:var(--muted);width:44px;text-align:right;font-size:13px}
+.keyline{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:6px}
+.keyline i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);display:flex;justify-content:center;z-index:5}
+nav .in-nav{display:flex;width:100%;max-width:520px}
+nav button{flex:1;border:0;background:transparent;padding:8px 0 6px;color:var(--muted);font-size:11px;font-weight:600;
+  display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;cursor:pointer}
+nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current="page"]{color:var(--brand)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;
+  padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 4px;font-size:18px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));max-width:90%;
+  background:#111c;color:#fff;backdrop-filter:blur(8px);padding:10px 14px;border-radius:12px;font-size:14px;z-index:30;
+  opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+.parsed{background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
+.parsed div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 id="title">SlipBook</h1>
+    <div class="hbtns">
+      <button class="icon-btn" id="btnSync" aria-label="refresh">↻</button>
+      <button class="icon-btn" id="btnLang" aria-label="language">EN</button>
+    </div>
+  </header>
+  <main id="view"></main>
+</div>
+<nav><div class="in-nav" id="nav"></div></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="modal"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- helpers ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+const pad = n => String(n).padStart(2, '0');
+const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return isoOf(d); };
+const nowTime = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+
+/* ---------- categories (Thai label is what gets stored) ---------- */
+const CATS = {
+  expense: [
+    ['อาหาร','Food','#d97706'], ['เดินทาง','Transport','#2563eb'], ['ที่พัก/ค่าเช่า','Housing','#7c3aed'],
+    ['ช้อปปิ้ง','Shopping','#db2777'], ['บิล/สาธารณูปโภค','Bills & utilities','#0d9488'], ['สุขภาพ','Health','#dc2626'],
+    ['บันเทิง','Entertainment','#ea580c'], ['รายจ่ายอื่น ๆ','Other expense','#64748b']
+  ],
+  income: [
+    ['เงินเดือน','Salary','#15803d'], ['รายได้เสริม','Side income','#4d7c0f'],
+    ['ได้เงินคืน','Refund / repaid','#0e7490'], ['รายรับอื่น ๆ','Other income','#475569']
+  ]
+};
+const key = s => String(s || '').replace(/\s/g, '');
+const catIndex = {};
+Object.keys(CATS).forEach(t => CATS[t].forEach(c => { catIndex[key(c[0])] = { th: c[0], en: c[1], color: c[2], type: t }; }));
+
+/* ---------- i18n ---------- */
+const T = {
+  th: {
+    tab_day:'รายวัน', tab_month:'รายเดือน', tab_add:'เพิ่ม', tab_settings:'ตั้งค่า',
+    income:'รายรับ', expense:'รายจ่าย', net:'คงเหลือ', none:'ยังไม่มีรายการ', no_cat:'ไม่ระบุหมวด',
+    day_empty:'วันนี้ยังไม่มีรายการ แชร์สลิปเข้า Shortcut หรือกดแท็บ "เพิ่ม"',
+    daily:'รับ-จ่ายรายวัน', by_cat:'สัดส่วนตามหมวดหมู่', total:'รวม',
+    add_manual:'กรอกเอง', add_paste:'วางข้อความสลิป', amount:'ยอดเงิน (บาท)', date:'วันที่', time:'เวลา',
+    category:'หมวดหมู่', party:'ชื่อผู้รับ/ผู้โอน', note:'โน้ต', save:'บันทึก', cancel:'ยกเลิก', del:'ลบรายการ',
+    edit:'แก้ไขรายการ', slip_text:'ข้อความจากสลิป', preview:'ลองอ่านดูก่อน', read_save:'อ่านและบันทึก',
+    pick_cat:'เลือกหมวดหมู่', found:'ที่อ่านได้', unknown:'อ่านไม่ได้', from:'ผู้โอน', to:'ผู้รับ',
+    saved:'บันทึกแล้ว', updated:'แก้ไขแล้ว', deleted:'ลบแล้ว', confirm_del:'ลบรายการนี้?',
+    dup_ask:'สลิปนี้อาจบันทึกไปแล้ว บันทึกซ้ำหรือไม่?',
+    set_url:'ลิงก์ Web App (Apps Script)', set_key:'รหัสลับ (SECRET)', set_save:'บันทึกและทดสอบ',
+    set_ok:'เชื่อมต่อสำเร็จ', set_lang:'ภาษา', set_hint:'วางลิงก์ที่ได้จากการ Deploy (ลงท้าย /exec) และรหัสลับที่ตั้งไว้ใน Code.gs ข้อมูลนี้เก็บในเครื่องนี้เท่านั้น',
+    set_first:'ตั้งค่าครั้งแรก: ใส่ลิงก์และรหัสลับก่อนเริ่มใช้งาน', synced:'อัปเดตล่าสุด', never:'ยังไม่เคย',
+    net_err:'เชื่อมต่อไม่ได้', bad_json:'ตอบกลับไม่ใช่ข้อมูลที่คาดไว้ ตรวจว่า Deploy เป็น "Anyone" แล้ว',
+    paste_ph:'วางข้อความที่ดึงจากสลิปที่นี่', expense_l:'จ่าย', income_l:'รับ', month_empty:'เดือนนี้ยังไม่มีรายการ',
+    version:'เวอร์ชัน'
+  },
+  en: {
+    tab_day:'Daily', tab_month:'Monthly', tab_add:'Add', tab_settings:'Settings',
+    income:'Income', expense:'Expense', net:'Net', none:'No entries yet', no_cat:'Uncategorised',
+    day_empty:'No entries for this day. Share a slip to the Shortcut or use the "Add" tab.',
+    daily:'Income vs expense by day', by_cat:'Share by category', total:'Total',
+    add_manual:'Manual', add_paste:'Paste slip text', amount:'Amount (THB)', date:'Date', time:'Time',
+    category:'Category', party:'Payee / payer', note:'Note', save:'Save', cancel:'Cancel', del:'Delete entry',
+    edit:'Edit entry', slip_text:'Slip text', preview:'Preview parse', read_save:'Read & save',
+    pick_cat:'Choose a category', found:'Detected', unknown:'not found', from:'From', to:'To',
+    saved:'Saved', updated:'Updated', deleted:'Deleted', confirm_del:'Delete this entry?',
+    dup_ask:'This slip may already be saved. Save it again?',
+    set_url:'Web App URL (Apps Script)', set_key:'Secret key', set_save:'Save & test',
+    set_ok:'Connected', set_lang:'Language', set_hint:'Paste the URL from your deployment (ends with /exec) and the secret set in Code.gs. Stored on this device only.',
+    set_first:'First-time setup: enter the URL and secret key to get started', synced:'Last updated', never:'never',
+    net_err:'Connection failed', bad_json:'Unexpected response. Check the deployment access is set to "Anyone".',
+    paste_ph:'Paste text extracted from a slip here', expense_l:'Out', income_l:'In', month_empty:'No entries this month',
+    version:'Version'
+  }
+};
+
+/* ---------- state ---------- */
+const today = isoOf(new Date());
+const state = {
+  lang: store.get('sb_lang', (navigator.language || 'th').toLowerCase().startsWith('th') ? 'th' : 'en'),
+  url: store.get('sb_url', ''), key: store.get('sb_key', ''),
+  rows: store.get('sb_rows', []), syncedAt: store.get('sb_synced', 0),
+  view: 'day', day: today, month: today.slice(0, 7), pie: 'expense', addMode: 'manual', busy: false
+};
+const t = k => (T[state.lang] || T.th)[k] || k;
+const configured = () => !!(state.url && state.key);
+const money = n => '฿' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const locale = () => state.lang === 'th' ? 'th-TH' : 'en-GB';
+const fmtDate = (iso, o) => parseISO(iso).toLocaleDateString(locale(), o || { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const catOf = name => catIndex[key(name)] || null;
+const catLabel = name => { const c = catOf(name); return c ? c[state.lang] : (name || t('no_cat')); };
+const catColor = name => (catOf(name) || {}).color || '#64748b';
+const sum = (list, type) => list.filter(r => r.type === type).reduce((a, r) => a + r.amount, 0);
+
+/* ---------- API ---------- */
+async function readJSON(res){
+  const txt = await res.text();
+  try { return JSON.parse(txt); } catch(e){ throw new Error(t('bad_json')); }
+}
+async function apiGet(params){
+  const u = new URL(state.url);
+  Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
+  u.searchParams.set('key', state.key);
+  return readJSON(await fetch(u.toString(), { redirect: 'follow' }));
+}
+async function apiPost(body){
+  const res = await fetch(state.url, { method: 'POST', redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, key: state.key }) });
+  return readJSON(res);
+}
+async function refresh(silent){
+  if (!configured()) return;
+  const btn = $('#btnSync'); btn.style.opacity = .5;
+  try {
+    const r = await apiGet({ action: 'list' });
+    if (!r.ok) throw new Error(r.error || t('net_err'));
+    state.rows = r.rows; state.syncedAt = Date.now();
+    store.set('sb_rows', state.rows); store.set('sb_synced', state.syncedAt);
+    render();
+  } catch(e){ if (!silent) toast(t('net_err') + ': ' + e.message); }
+  btn.style.opacity = 1;
+}
+
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(msg){
+  const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+/* ---------- charts (plain SVG, no libraries) ---------- */
+function barChart(month){
+  const [y, m] = month.split('-').map(Number);
+  const days = new Date(y, m, 0).getDate();
+  const inc = Array(days).fill(0), exp = Array(days).fill(0);
+  state.rows.forEach(r => { if (r.date.slice(0, 7) === month) { const d = +r.date.slice(8, 10) - 1; (r.type === 'income' ? inc : exp)[d] += r.amount; } });
+  const max = Math.max(1, ...inc, ...exp);
+  const W = 340, H = 150, padL = 4, padB = 18, gw = (W - padL) / days, bw = Math.max(2, gw / 2 - 1);
+  let bars = '', labels = '';
+  for (let i = 0; i < days; i++) {
+    const x = padL + i * gw;
+    const hi = (H - padB) * inc[i] / max, he = (H - padB) * exp[i] / max;
+    if (inc[i]) bars += `<rect x="${x.toFixed(1)}" y="${(H - padB - hi).toFixed(1)}" width="${bw.toFixed(1)}" height="${hi.toFixed(1)}" rx="1.5" fill="var(--inc)"/>`;
+    if (exp[i]) bars += `<rect x="${(x + bw + 1).toFixed(1)}" y="${(H - padB - he).toFixed(1)}" width="${bw.toFixed(1)}" height="${he.toFixed(1)}" rx="1.5" fill="var(--exp)"/>`;
+    if ((i + 1) % 5 === 0 || i === 0) labels += `<text x="${(x + gw / 2).toFixed(1)}" y="${H - 4}" font-size="9" text-anchor="middle" fill="var(--muted)">${i + 1}</text>`;
+  }
+  const label = `${t('daily')}: ${t('income')} ${money(inc.reduce((a, b) => a + b, 0))}, ${t('expense')} ${money(exp.reduce((a, b) => a + b, 0))}`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label)}">
+    <line x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}" stroke="var(--line)"/>${bars}${labels}</svg>
+    <div class="keyline"><span><i style="background:var(--inc)"></i>${t('income')}</span><span><i style="background:var(--exp)"></i>${t('expense')}</span><span style="margin-left:auto">max ${money(max)}</span></div>`;
+}
+function donut(list, type){
+  const by = {};
+  list.filter(r => r.type === type).forEach(r => { const k = r.category || ''; by[k] = (by[k] || 0) + r.amount; });
+  const items = Object.entries(by).sort((a, b) => b[1] - a[1]);
+  const total = items.reduce((a, [, v]) => a + v, 0);
+  if (!total) return `<div class="empty">${t('month_empty')}</div>`;
+  let off = 0, segs = '';
+  items.forEach(([k, v]) => {
+    const p = v / total * 100;
+    segs += `<circle cx="21" cy="21" r="15.9155" fill="none" stroke="${catColor(k)}" stroke-width="7" stroke-dasharray="${p.toFixed(3)} ${(100 - p).toFixed(3)}" stroke-dashoffset="${(25 - off).toFixed(3)}"/>`;
+    off += p;
+  });
+  const legend = items.map(([k, v]) => `<li><span class="sw" style="background:${catColor(k)}"></span><span class="n">${esc(catLabel(k))}</span><span class="v">${money(v)}</span><span class="p">${Math.round(v / total * 100)}%</span></li>`).join('');
+  return `<div style="display:flex;justify-content:center"><svg viewBox="0 0 42 42" width="190" height="190" role="img" aria-label="${esc(t('by_cat'))}">
+    <circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--soft)" stroke-width="7"/>${segs}
+    <text x="21" y="20" font-size="3" text-anchor="middle" fill="var(--muted)">${t('total')}</text>
+    <text x="21" y="24.6" font-size="3.6" font-weight="700" text-anchor="middle" fill="var(--text)">${money(total)}</text></svg></div>
+    <ul class="legend">${legend}</ul>`;
+}
+
+/* ---------- views ---------- */
+function entryRow(r){
+  const sign = r.type === 'income' ? '+' : '−';
+  const title = r.party || catLabel(r.category);
+  const sub = [r.time, r.party ? catLabel(r.category) : '', r.note].filter(Boolean).join(' · ');
+  return `<button class="row" data-act="edit" data-id="${esc(r.id)}">
+    <span class="dot" style="background:${catColor(r.category)}"></span>
+    <span class="main"><span class="t" style="display:block">${esc(title)}</span><span class="s">${esc(sub)}</span></span>
+    <span class="amt ${r.type === 'income' ? 'inc' : 'exp'}">${sign}${money(r.amount)}</span></button>`;
+}
+function tiles(list){
+  const i = sum(list, 'income'), e = sum(list, 'expense'), n = i - e;
+  return `<div class="totals">
+    <div class="tile"><small>${t('income')}</small><b class="inc">${money(i)}</b></div>
+    <div class="tile"><small>${t('expense')}</small><b class="exp">${money(e)}</b></div>
+    <div class="tile"><small>${t('net')}</small><b>${n < 0 ? '−' : ''}${money(Math.abs(n))}</b></div></div>`;
+}
+function viewDay(){
+  const list = state.rows.filter(r => r.date === state.day).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  return `<div class="datebar">
+    <button class="navbtn" data-act="day-prev" aria-label="previous day">‹</button>
+    <label class="datepick"><span>${esc(fmtDate(state.day))}</span><input type="date" id="dayInput" value="${state.day}" aria-label="${t('date')}"></label>
+    <button class="navbtn" data-act="day-next" aria-label="next day">›</button></div>
+    ${tiles(list)}
+    ${list.length ? list.map(entryRow).join('') : `<div class="empty">${t('day_empty')}</div>`}`;
+}
+function viewMonth(){
+  const list = state.rows.filter(r => r.date.slice(0, 7) === state.month);
+  const label = parseISO(state.month + '-01').toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+  return `<div class="datebar">
+    <button class="navbtn" data-act="mon-prev" aria-label="previous month">‹</button>
+    <div class="datepick">${esc(label)}</div>
+    <button class="navbtn" data-act="mon-next" aria-label="next month">›</button></div>
+    ${tiles(list)}
+    <div class="card"><p class="charttitle">${t('daily')}</p>${barChart(state.month)}</div>
+    <div class="card"><p class="charttitle">${t('by_cat')}</p>
+      <div class="seg" role="group">
+        <button data-act="pie" data-v="expense" aria-pressed="${state.pie === 'expense'}">${t('expense')}</button>
+        <button data-act="pie" data-v="income" aria-pressed="${state.pie === 'income'}">${t('income')}</button></div>
+      ${donut(list, state.pie)}</div>`;
+}
+function catOptions(type, selected){
+  return CATS[type].map(c => `<option value="${esc(c[0])}" ${key(c[0]) === key(selected) ? 'selected' : ''}>${esc(c[state.lang === 'th' ? 0 : 1])}</option>`).join('');
+}
+function formHTML(e, id){
+  const type = e.type || 'expense';
+  const curCat = key(e.category);
+  const known = catOf(e.category);
+  const extra = e.category && !known ? `<option value="${esc(e.category)}" selected>${esc(e.category)}</option>` : '';
+  return `<div class="seg" role="group" id="${id}type">
+      <button type="button" data-type="expense" aria-pressed="${type === 'expense'}">${t('expense')}</button>
+      <button type="button" data-type="income" aria-pressed="${type === 'income'}">${t('income')}</button></div>
+    <label class="f">${t('amount')}<input class="in" id="${id}amount" inputmode="decimal" autocomplete="off" value="${e.amount ? esc(e.amount) : ''}" placeholder="0.00"></label>
+    <div class="two">
+      <label class="f">${t('date')}<input class="in" type="date" id="${id}date" value="${esc(e.date || today)}"></label>
+      <label class="f">${t('time')}<input class="in" type="time" id="${id}time" value="${esc(e.time || '')}"></label></div>
+    <label class="f">${t('category')}<select class="in" id="${id}cat">${extra}${catOptions(type, curCat ? e.category : '')}</select></label>
+    <label class="f">${t('party')}<input class="in" id="${id}party" value="${esc(e.party || '')}" autocomplete="off"></label>
+    <label class="f">${t('note')}<input class="in" id="${id}note" value="${esc(e.note || '')}" autocomplete="off"></label>`;
+}
+function allCatOptions(){
+  return `<optgroup label="${t('expense')}">${catOptions('expense', '')}</optgroup><optgroup label="${t('income')}">${catOptions('income', '')}</optgroup>`;
+}
+function viewAdd(){
+  const seg = `<div class="seg" role="group">
+    <button data-act="addmode" data-v="manual" aria-pressed="${state.addMode === 'manual'}">${t('add_manual')}</button>
+    <button data-act="addmode" data-v="paste" aria-pressed="${state.addMode === 'paste'}">${t('add_paste')}</button></div>`;
+  if (state.addMode === 'manual') {
+    return `${seg}<div class="card" id="addForm">${formHTML({ time: nowTime() }, 'a_')}
+      <button class="btn" data-act="add-save">${t('save')}</button></div>`;
+  }
+  return `${seg}<div class="card">
+    <label class="f">${t('slip_text')}<textarea class="in" id="p_text" placeholder="${esc(t('paste_ph'))}"></textarea></label>
+    <label class="f">${t('category')}<select class="in" id="p_cat">${allCatOptions()}</select></label>
+    <div id="p_prev"></div>
+    <button class="btn alt" data-act="paste-preview">${t('preview')}</button>
+    <button class="btn" data-act="paste-save">${t('read_save')}</button></div>`;
+}
+function viewSettings(){
+  return `${!configured() ? `<div class="card" style="border-color:var(--brand)"><b>${t('set_first')}</b></div>` : ''}
+    <div class="card">
+      <label class="f">${t('set_url')}<input class="in" id="s_url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(state.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label class="f">${t('set_key')}<input class="in" id="s_key" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(state.key)}"></label>
+      <p class="muted">${t('set_hint')}</p>
+      <button class="btn" data-act="set-save">${t('set_save')}</button></div>
+    <div class="card"><b>${t('set_lang')}</b>
+      <div class="seg" role="group">
+        <button data-act="lang" data-v="th" aria-pressed="${state.lang === 'th'}">ไทย</button>
+        <button data-act="lang" data-v="en" aria-pressed="${state.lang === 'en'}">English</button></div>
+      <p class="muted">${t('synced')}: ${state.syncedAt ? new Date(state.syncedAt).toLocaleString(locale()) : t('never')}</p></div>`;
+}
+
+const ICONS = {
+  day: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  month: '<path d="M5 20v-8M12 20V5M19 20v-12"/>',
+  add: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  settings: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
+};
+function renderNav(){
+  $('#nav').innerHTML = ['day', 'month', 'add', 'settings'].map(v =>
+    `<button data-act="tab" data-v="${v}" ${state.view === v ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[v]}</svg>${t('tab_' + v)}</button>`).join('');
+}
+function render(){
+  document.documentElement.lang = state.lang;
+  $('#btnLang').textContent = state.lang === 'th' ? 'EN' : 'ไทย';
+  renderNav();
+  const v = { day: viewDay, month: viewMonth, add: viewAdd, settings: viewSettings }[state.view];
+  $('#view').innerHTML = v();
+  if (state.view === 'add' && state.addMode === 'manual') bindTypeToggle('a_');
+}
+
+/* ---------- editor modal ---------- */
+function readForm(id){
+  const type = $(`#${id}type [aria-pressed="true"]`).dataset.type;
+  return { type, amount: $(`#${id}amount`).value.trim(), date: $(`#${id}date`).value, time: $(`#${id}time`).value,
+    category: $(`#${id}cat`).value, party: $(`#${id}party`).value.trim(), note: $(`#${id}note`).value.trim() };
+}
+function bindTypeToggle(id){
+  $(`#${id}type`).addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    $(`#${id}type`).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    $(`#${id}cat`).innerHTML = catOptions(b.dataset.type, '');
+  });
+}
+function openEditor(id){
+  const r = state.rows.find(x => x.id === id); if (!r) return;
+  $('#modal').innerHTML = `<div class="overlay" id="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="${t('edit')}">
+    <h2>${t('edit')}</h2>${formHTML(r, 'e_')}
+    <button class="btn" data-act="edit-save" data-id="${esc(id)}">${t('save')}</button>
+    <button class="btn alt" data-act="close">${t('cancel')}</button>
+    <button class="btn danger" data-act="edit-del" data-id="${esc(id)}">${t('del')}</button></div></div>`;
+  bindTypeToggle('e_');
+}
+const closeModal = () => { $('#modal').innerHTML = ''; };
+
+/* ---------- actions ---------- */
+async function guarded(fn){
+  if (state.busy) return; state.busy = true;
+  try { await fn(); } catch(e){ toast(t('net_err') + ': ' + e.message); } finally { state.busy = false; }
+}
+const actions = {
+  tab: el => { state.view = el.dataset.v; render(); window.scrollTo(0, 0); },
+  'day-prev': () => { state.day = addDays(state.day, -1); render(); },
+  'day-next': () => { state.day = addDays(state.day, 1); render(); },
+  'mon-prev': () => { const d = parseISO(state.month + '-01'); d.setMonth(d.getMonth() - 1); state.month = isoOf(d).slice(0, 7); render(); },
+  'mon-next': () => { const d = parseISO(state.month + '-01'); d.setMonth(d.getMonth() + 1); state.month = isoOf(d).slice(0, 7); render(); },
+  pie: el => { state.pie = el.dataset.v; render(); },
+  addmode: el => { state.addMode = el.dataset.v; render(); },
+  lang: el => { state.lang = el.dataset.v; store.set('sb_lang', state.lang); render(); },
+  edit: el => openEditor(el.dataset.id),
+  close: closeModal,
+  'add-save': () => guarded(async () => {
+    const f = readForm('a_');
+    if (!(parseFloat(f.amount.replace(/,/g, '')) > 0)) return toast(t('amount'));
+    const r = await apiPost({ action: 'add', ...f });
+    if (!r.ok) throw new Error(r.error || '');
+    toast(t('saved')); state.day = r.entry.date; state.view = 'day'; await refresh(true); render();
+  }),
+  'edit-save': el => guarded(async () => {
+    const f = readForm('e_');
+    const r = await apiPost({ action: 'update', id: el.dataset.id, ...f });
+    if (!r.ok) throw new Error(r.error || '');
+    closeModal(); toast(t('updated')); await refresh(true);
+  }),
+  'edit-del': el => guarded(async () => {
+    if (!confirm(t('confirm_del'))) return;
+    const r = await apiPost({ action: 'delete', id: el.dataset.id });
+    if (!r.ok) throw new Error(r.error || '');
+    closeModal(); toast(t('deleted')); await refresh(true);
+  }),
+  'paste-preview': () => guarded(async () => {
+    const text = $('#p_text').value; if (!text.trim()) return;
+    const r = await apiPost({ action: 'parse', text });
+    if (!r.ok) throw new Error(r.error || '');
+    const p = r.parsed, u = v => v ? esc(v) : `<span class="muted">${t('unknown')}</span>`;
+    $('#p_prev').innerHTML = `<div class="parsed"><b>${t('found')}</b>
+      <div><span>${t('amount')}</span><span>${p.amount ? money(p.amount) : u('')}</span></div>
+      <div><span>${t('date')}</span><span>${u(p.date)}</span></div>
+      <div><span>${t('time')}</span><span>${u(p.time)}</span></div>
+      <div><span>${t('from')}</span><span>${u(p.from)}</span></div>
+      <div><span>${t('to')}</span><span>${u(p.to)}</span></div></div>`;
+  }),
+  'paste-save': () => guarded(async () => {
+    const text = $('#p_text').value; if (!text.trim()) return;
+    const body = { action: 'add', text, category: $('#p_cat').value };
+    let r = await apiPost(body);
+    if (r.duplicate) { if (!confirm(t('dup_ask'))) return; r = await apiPost({ ...body, force: true }); }
+    if (!r.ok) throw new Error(r.error || '');
+    toast(r.message || t('saved')); state.day = r.entry.date; state.view = 'day'; await refresh(true); render();
+  }),
+  'set-save': () => guarded(async () => {
+    state.url = $('#s_url').value.trim(); state.key = $('#s_key').value.trim();
+    store.set('sb_url', state.url); store.set('sb_key', state.key);
+    const r = await apiGet({ action: 'ping' });
+    if (!r.ok) throw new Error(r.error || '');
+    toast(t('set_ok')); await refresh(true); state.view = 'day'; render();
+  })
+};
+document.addEventListener('click', ev => {
+  if (ev.target.id === 'ov') return closeModal();
+  const el = ev.target.closest('[data-act]'); if (!el) return;
+  const fn = actions[el.dataset.act]; if (fn) fn(el);
+});
+document.addEventListener('change', ev => {
+  if (ev.target.id === 'dayInput' && ev.target.value) { state.day = ev.target.value; render(); }
+});
+$('#btnSync').addEventListener('click', () => refresh(false));
+$('#btnLang').addEventListener('click', () => { state.lang = state.lang === 'th' ? 'en' : 'th'; store.set('sb_lang', state.lang); render(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(true); });
+
+/* ---------- start ---------- */
+if (!configured()) state.view = 'settings';
+render();
+refresh(true);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
