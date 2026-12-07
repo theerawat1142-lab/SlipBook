@@ -1,5 +1,5 @@
 // Service worker: เปิดแอปได้แม้ออฟไลน์ (เครือข่ายก่อน แล้วค่อยใช้แคช) — ข้อมูลรายการเก็บแยกใน localStorage
-const CACHE = 'slipbook-v1';
+const CACHE = 'slipbook-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

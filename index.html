@@ -94,6 +94,11 @@ nav button[aria-current="page"]{color:var(--brand)}
 .parsed{background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
 .parsed div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;display:inline-flex;align-items:center}
+.chip[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.cdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;flex:none}
+details summary{cursor:pointer;min-height:32px}
 </style>
 </head>
 <body>
@@ -120,7 +125,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = {
   get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
-  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
 };
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -162,7 +167,17 @@ const T = {
     set_first:'ตั้งค่าครั้งแรก: ใส่ลิงก์และรหัสลับก่อนเริ่มใช้งาน', synced:'อัปเดตล่าสุด', never:'ยังไม่เคย',
     net_err:'เชื่อมต่อไม่ได้', bad_json:'ตอบกลับไม่ใช่ข้อมูลที่คาดไว้ ตรวจว่า Deploy เป็น "Anyone" แล้ว',
     paste_ph:'วางข้อความที่ดึงจากสลิปที่นี่', expense_l:'จ่าย', income_l:'รับ', month_empty:'เดือนนี้ยังไม่มีรายการ',
-    version:'เวอร์ชัน'
+    version:'เวอร์ชัน',
+    new_slip:'สลิปใหม่', rv_hint:'ตรวจยอดและวันที่ แล้วเลือกหมวดหมู่', rv_noamt:'อ่านยอดเงินไม่ได้ กรอกเอง',
+    rv_text:'ดูข้อความที่อ่านได้', bad_link:'อ่านข้อมูลจากลิงก์ไม่ได้',
+    storage:'ที่เก็บข้อมูล', storage_local:'ในเครื่องนี้ (Safari)', storage_sheets:'Google Sheets (เชื่อมต่อแล้ว)',
+    local_hint:'ข้อมูลอยู่ในเครื่องนี้เท่านั้น ไม่ถูกส่งไปที่ใด แนะนำให้สำรองข้อมูลเป็นระยะ และเปิดแอปอย่างน้อยสัปดาห์ละครั้ง เพราะ iOS อาจล้างข้อมูลเว็บที่ไม่ได้ใช้นาน',
+    standalone_warn:'คุณเปิดจากไอคอนหน้าจอโฮม ข้อมูลตรงนี้แยกจาก Safari สลิปที่ส่งจาก Shortcut จะเข้าฝั่ง Safari ให้ใช้ผ่าน Safari แทน',
+    backup:'สำรองข้อมูล', export_csv:'ส่งออก CSV (เปิดใน Excel/Numbers)', export_json:'สำรองข้อมูล (ไฟล์ .json)', import_json:'นำเข้าจากไฟล์สำรอง',
+    imported:'นำเข้าแล้ว', import_bad:'ไฟล์ไม่ถูกต้อง', sheets_title:'เชื่อมต่อ Google Sheets (ไม่บังคับ)',
+    disconnect:'ตัดการเชื่อมต่อ (กลับไปเก็บในเครื่อง)',
+    disc_confirm:'ตัดการเชื่อมต่อ? ข้อมูลใน Google Sheets ยังอยู่ แต่แอปจะแสดงเฉพาะข้อมูลที่เก็บในเครื่องนี้',
+    store_fail:'เก็บข้อมูลลงเครื่องไม่ได้ (พื้นที่เต็มหรือเปิดโหมดส่วนตัวอยู่)'
   },
   en: {
     tab_day:'Daily', tab_month:'Monthly', tab_add:'Add', tab_settings:'Settings',
@@ -180,7 +195,17 @@ const T = {
     set_first:'First-time setup: enter the URL and secret key to get started', synced:'Last updated', never:'never',
     net_err:'Connection failed', bad_json:'Unexpected response. Check the deployment access is set to "Anyone".',
     paste_ph:'Paste text extracted from a slip here', expense_l:'Out', income_l:'In', month_empty:'No entries this month',
-    version:'Version'
+    version:'Version',
+    new_slip:'New slip', rv_hint:'Check the amount and date, then pick a category', rv_noamt:'Could not read the amount — please enter it',
+    rv_text:'Show detected text', bad_link:'Could not read the link data',
+    storage:'Data storage', storage_local:'On this device (Safari)', storage_sheets:'Google Sheets (connected)',
+    local_hint:'Your data stays on this device and is not sent anywhere. Back up regularly and open the app at least once a week — iOS may clear web data from sites that go unused for a long time.',
+    standalone_warn:'You opened this from a home-screen icon. Its data is separate from Safari, and slips from the Shortcut land in Safari. Use the app in Safari instead.',
+    backup:'Backup', export_csv:'Export CSV (Excel / Numbers)', export_json:'Back up (.json file)', import_json:'Import from backup',
+    imported:'Imported', import_bad:'Invalid file', sheets_title:'Connect Google Sheets (optional)',
+    disconnect:'Disconnect (use on-device storage)',
+    disc_confirm:'Disconnect? Your Google Sheet keeps its data, but the app will show only data stored on this device.',
+    store_fail:'Could not save on this device (storage full or private browsing).'
   }
 };
 
@@ -189,11 +214,14 @@ const today = isoOf(new Date());
 const state = {
   lang: store.get('sb_lang', (navigator.language || 'th').toLowerCase().startsWith('th') ? 'th' : 'en'),
   url: store.get('sb_url', ''), key: store.get('sb_key', ''),
-  rows: store.get('sb_rows', []), syncedAt: store.get('sb_synced', 0),
+  rows: [], syncedAt: store.get('sb_synced', 0), review: null,
   view: 'day', day: today, month: today.slice(0, 7), pie: 'expense', addMode: 'manual', busy: false
 };
 const t = k => (T[state.lang] || T.th)[k] || k;
 const configured = () => !!(state.url && state.key);
+const LOCAL_KEY = 'sb_local_rows';
+const loadLocal = () => { const r = store.get(LOCAL_KEY, []); return Array.isArray(r) ? r : []; };
+const isStandalone = () => window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
 const money = n => '฿' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const locale = () => state.lang === 'th' ? 'th-TH' : 'en-GB';
 const fmtDate = (iso, o) => parseISO(iso).toLocaleDateString(locale(), o || { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -219,7 +247,11 @@ async function apiPost(body){
   return readJSON(res);
 }
 async function refresh(silent){
-  if (!configured()) return;
+  if (!configured()) {
+    const local = loadLocal();
+    if (JSON.stringify(local) !== JSON.stringify(state.rows)) { state.rows = local; render(); }
+    return;
+  }
   const btn = $('#btnSync'); btn.style.opacity = .5;
   try {
     const r = await apiGet({ action: 'list' });
@@ -230,6 +262,283 @@ async function refresh(silent){
   } catch(e){ if (!silent) toast(t('net_err') + ': ' + e.message); }
   btn.style.opacity = 1;
 }
+
+/* ---------- slip reader (same logic as apps-script/Code.gs) ---------- */
+const pad2 = pad;
+const round2 = n => Math.round(n * 100) / 100;
+const MONTH_NAMES = [
+  ['มกราคม', 'ม.ค.', 'january', 'jan'], ['กุมภาพันธ์', 'ก.พ.', 'february', 'feb'],
+  ['มีนาคม', 'มี.ค.', 'march', 'mar'], ['เมษายน', 'เม.ย.', 'april', 'apr'],
+  ['พฤษภาคม', 'พ.ค.', 'may'], ['มิถุนายน', 'มิ.ย.', 'june', 'jun'],
+  ['กรกฎาคม', 'ก.ค.', 'july', 'jul'], ['สิงหาคม', 'ส.ค.', 'august', 'aug'],
+  ['กันยายน', 'ก.ย.', 'september', 'sept', 'sep'], ['ตุลาคม', 'ต.ค.', 'october', 'oct'],
+  ['พฤศจิกายน', 'พ.ย.', 'november', 'nov'], ['ธันวาคม', 'ธ.ค.', 'december', 'dec']
+];
+const MONTH_MAP = {};
+MONTH_NAMES.forEach(function (names, i) {
+  names.forEach(function (n) { MONTH_MAP[n.replace(/\./g, '').toLowerCase()] = i + 1; });
+});
+const MONTH_RE = Object.keys(MONTH_MAP)
+  .sort(function (a, b) { return b.length - a.length; })
+  .map(function (k) { return k.split('').join('\\.?') + '\\.?'; })
+  .join('|');
+const DATE_DMY = new RegExp('(\\d{1,2})\\s*(' + MONTH_RE + ')\\s*(\\d{2,4})(?!\\d)', 'i');
+const DATE_MDY = new RegExp('(' + MONTH_RE + ')\\s*(\\d{1,2})(?:st|nd|rd|th)?,?\\s*(\\d{4})', 'i');
+const DATE_NUM = /(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?!\d)/;
+
+function parseSlip(raw) {
+  const text = String(raw || '')
+    .replace(/[​-‍﻿]/g, '')
+    .replace(/(\d)\s*,\s*(?=\d{3})/g, '$1,');
+  const lines = text.split(/\r?\n/).map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+  const dt = findDateTime(lines.join(' '));
+  const names = findParties(lines);
+  return { date: dt.date, time: dt.time, amount: findAmount(lines), from: names.from, to: names.to };
+}
+
+function toGregorian(y) {
+  if (y < 100) y = y >= 40 ? 2500 + y : 2000 + y; // 69 -> 2569 (พ.ศ.), 26 -> 2026
+  if (y > 2400) y -= 543;
+  return y;
+}
+
+function mkDate(d, mo, y) {
+  y = toGregorian(+y); d = +d; mo = +mo;
+  if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  return y + '-' + pad2(mo) + '-' + pad2(d);
+}
+
+function findTime(s) {
+  let m = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?/i);
+  if (!m) m = s.match(/(\d{1,2})\.(\d{2})\s*น\.?/);
+  if (!m) return '';
+  let h = +m[1];
+  const mi = +m[2];
+  if (m[3]) {
+    if (/pm/i.test(m[3]) && h < 12) h += 12;
+    if (/am/i.test(m[3]) && h === 12) h = 0;
+  }
+  return h > 23 || mi > 59 ? '' : pad2(h) + ':' + pad2(mi);
+}
+
+function findDateTime(flat) {
+  let date = '', end = 0, m;
+  if ((m = flat.match(DATE_DMY))) {
+    date = mkDate(m[1], MONTH_MAP[m[2].replace(/\./g, '').toLowerCase()], m[3]);
+    end = m.index + m[0].length;
+  }
+  if (!date && (m = flat.match(DATE_MDY))) {
+    date = mkDate(m[2], MONTH_MAP[m[1].replace(/\./g, '').toLowerCase()], m[3]);
+    end = m.index + m[0].length;
+  }
+  if (!date && (m = flat.match(DATE_NUM))) {
+    date = mkDate(m[1], m[2], m[3]);
+    end = m.index + m[0].length;
+  }
+  const time = findTime(flat.slice(end, end + 40)) || findTime(flat);
+  return { date: date, time: time };
+}
+
+function findAmount(lines) {
+  const DEC = /(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?!\d)/;
+  const UNIT = /(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})\s*(?:บาท|THB|baht)/i;
+  const INT_UNIT = /(\d{1,3}(?:,\d{3})+|\d+)\s*(?:บาท|THB|baht)/i;
+  const FEE = /ค่าธรรมเนียม|ค่าบริการ|fee|charge/i;
+  const LABEL = /จำนวนเงิน|จำนวน|ยอดเงิน|ยอดโอน|ยอดชำระ|amount|total/i;
+  const num = function (m) { return round2(parseFloat(m[1].replace(/,/g, '') + '.' + m[2])); };
+  let i, m;
+  for (i = 0; i < lines.length; i++) {
+    if (FEE.test(lines[i]) || !LABEL.test(lines[i])) continue;
+    m = lines[i].match(DEC);
+    if (!m && i + 1 < lines.length && !FEE.test(lines[i + 1])) m = lines[i + 1].match(DEC);
+    if (m && num(m) > 0) return num(m);
+  }
+  for (i = 0; i < lines.length; i++) {
+    if (FEE.test(lines[i])) continue;
+    m = lines[i].match(UNIT);
+    if (m && num(m) > 0) return num(m);
+  }
+  let best = 0;
+  for (i = 0; i < lines.length; i++) {
+    if (FEE.test(lines[i])) continue;
+    m = lines[i].match(DEC);
+    if (m && num(m) > best) best = num(m);
+  }
+  if (best > 0) return best;
+  for (i = 0; i < lines.length; i++) {
+    if (FEE.test(lines[i])) continue;
+    m = lines[i].match(INT_UNIT);
+    if (m && parseInt(m[1].replace(/,/g, ''), 10) > 0) return parseInt(m[1].replace(/,/g, ''), 10);
+  }
+  return 0;
+}
+
+const NAME_START = /^(?:นาย|นางสาว|นาง|น\.ส\.|นส\.|ด\.ช\.|ด\.ญ\.|เด็กชาย|เด็กหญิง|บริษัท|บจก|หจก|บมจ|ร้าน|คุณ|(?:mr|mrs|ms|miss)(?=[\s.]))/i;
+
+function looksLikeName(v) {
+  return !!v && v.length >= 2 && /\p{L}/u.test(v) && !/^[xX\d\-\s]+$/.test(v) &&
+    !/^(?:ธ\.|ธนาคาร|bank|พร้อมเพย์|promptpay)/i.test(v);
+}
+
+function tidyName(s) { return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 60); }
+
+function findParties(lines) {
+  const FROM = /^(?:จาก|from(?=[\s:：]|$))[\s:：]*(.*)$/i;
+  const TO = /^(?:ถึง|ไปยัง|ไปที่|to(?=[\s:：]|$))[\s:：]*(.*)$/i;
+  let from = '', to = '';
+  for (let i = 0; i < lines.length; i++) {
+    let which = 'from';
+    let m = lines[i].match(FROM);
+    if (!m) { m = lines[i].match(TO); which = 'to'; }
+    if (!m) continue;
+    let v = m[1].trim();
+    if (!looksLikeName(v) && i + 1 < lines.length && looksLikeName(lines[i + 1])) v = lines[i + 1];
+    if (!looksLikeName(v)) continue;
+    if (which === 'from' && !from) from = v;
+    if (which === 'to' && !to) to = v;
+  }
+  if (!from && !to) {
+    const names = lines.filter(function (l) { return NAME_START.test(l); });
+    if (names.length) { from = names[0]; to = names[1] || names[0]; }
+  }
+  return { from: tidyName(from), to: tidyName(to) };
+}
+
+/* ---------- data layer: on this device, or Google Sheets when connected ---------- */
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const typeOfCat = c => (catOf(c) || {}).type || 'expense';
+const cleanNum = x => round2(parseFloat(String(x).replace(/,/g, '')));
+const isDup = (date, time, amount) => !!time && state.rows.some(r => r.date === date && r.time === time && Math.abs(r.amount - amount) < 0.005);
+function saveLocalOrThrow(rows){
+  if (!store.set(LOCAL_KEY, rows)) throw new Error(t('store_fail'));
+  state.rows = rows;
+}
+async function dataAdd(f){
+  const amount = cleanNum(f.amount);
+  if (!(amount > 0)) throw new Error(t('amount'));
+  const type = f.type || typeOfCat(f.category);
+  if (configured()) {
+    const r = await apiPost({ action: 'add', ...f, type, amount, force: true });
+    if (!r.ok) throw new Error(r.error || '');
+    return r.entry;
+  }
+  const entry = { id: uid(), date: f.date || today, time: f.time || '', type, amount, category: f.category || '',
+    party: String(f.party || '').slice(0, 80), note: String(f.note || '').slice(0, 80) };
+  saveLocalOrThrow(loadLocal().concat(entry));
+  return entry;
+}
+async function dataUpdate(id, f){
+  const amount = cleanNum(f.amount);
+  if (!(amount > 0)) throw new Error(t('amount'));
+  if (configured()) {
+    const r = await apiPost({ action: 'update', id, ...f, amount });
+    if (!r.ok) throw new Error(r.error || '');
+    return;
+  }
+  const rows = loadLocal(), i = rows.findIndex(r => r.id === id);
+  if (i < 0) throw new Error('not found');
+  rows[i] = { ...rows[i], type: f.type || rows[i].type, amount, date: f.date || rows[i].date, time: f.time || '',
+    category: f.category || '', party: String(f.party || '').slice(0, 80), note: String(f.note || '').slice(0, 80) };
+  saveLocalOrThrow(rows);
+}
+async function dataDelete(id){
+  if (configured()) {
+    const r = await apiPost({ action: 'delete', id });
+    if (!r.ok) throw new Error(r.error || '');
+    return;
+  }
+  saveLocalOrThrow(loadLocal().filter(r => r.id !== id));
+}
+
+/* ---------- slip arriving from the Shortcut: link#s=<base64 of slip text> ---------- */
+function b64ToText(s){
+  try { if (s.indexOf('%') >= 0) s = decodeURIComponent(s); } catch(e){}
+  s = s.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return new TextDecoder('utf-8').decode(bytes);
+}
+function handleIncoming(){
+  const m = location.hash.match(/^#s=([^&]+)/);
+  if (!m) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+  let text = '';
+  try { text = b64ToText(m[1]); } catch(e){ return toast(t('bad_link')); }
+  if (!text.trim()) return toast(t('bad_link'));
+  openReview(text);
+}
+function openReview(text){
+  const p = parseSlip(text);
+  state.review = { text, p, category: '' };
+  const group = type => `<p class="muted" style="margin:14px 0 0">${t(type)}</p><div class="chips">` +
+    CATS[type].map(c => `<button type="button" class="chip" data-act="rv-cat" data-v="${esc(c[0])}" aria-pressed="false"><i class="cdot" style="background:${c[2]}"></i>${esc(c[state.lang === 'th' ? 0 : 1])}</button>`).join('') + '</div>';
+  $('#modal').innerHTML = `<div class="overlay" id="ovr"><div class="sheet" role="dialog" aria-modal="true" aria-label="${t('new_slip')}">
+    <h2>${t('new_slip')}</h2><p class="muted" style="margin:0">${t('rv_hint')}</p>
+    <label class="f">${t('amount')}<input class="in" id="r_amount" inputmode="decimal" autocomplete="off" value="${p.amount ? esc(p.amount) : ''}" placeholder="0.00"></label>
+    ${p.amount ? '' : `<p class="muted" style="color:var(--danger)">${t('rv_noamt')}</p>`}
+    <div class="two">
+      <label class="f">${t('date')}<input class="in" type="date" id="r_date" value="${esc(p.date || today)}"></label>
+      <label class="f">${t('time')}<input class="in" type="time" id="r_time" value="${esc(p.time || '')}"></label></div>
+    ${group('expense')}${group('income')}
+    <details style="margin-top:14px"><summary class="muted">${t('rv_text')}</summary><pre style="white-space:pre-wrap;font-size:12px;color:var(--muted)">${esc(text.slice(0, 600))}</pre></details>
+    <button class="btn" id="rvSave" data-act="rv-save" disabled>${t('save')}</button>
+    <button class="btn alt" data-act="rv-cancel">${t('cancel')}</button></div></div>`;
+}
+
+/* ---------- backup / export ---------- */
+function download(name, mime, text){
+  const blob = new Blob([text], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+const csvCell = (v, isText) => {
+  let s = String(v == null ? '' : v);
+  if (isText && /^[=+\-@\t\r]/.test(s)) s = "'" + s;   // keep spreadsheets from running text as a formula
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+};
+function exportCSV(){
+  const head = ['date', 'time', 'type', 'amount', 'category', 'party', 'note'];
+  const rows = state.rows.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const lines = [head.join(',')].concat(rows.map(r =>
+    [r.date, r.time, r.type, Number(r.amount).toFixed(2), r.category, r.party, r.note].map((v, i) => csvCell(v, i >= 4)).join(',')));
+  download('slipbook-' + today + '.csv', 'text/csv;charset=utf-8', '﻿' + lines.join('\r\n'));
+}
+async function importBackup(file){
+  let data;
+  try { data = JSON.parse(await file.text()); } catch(e){ return toast(t('import_bad')); }
+  const list = Array.isArray(data) ? data : (data && Array.isArray(data.rows) ? data.rows : null);
+  if (!list) return toast(t('import_bad'));
+  const have = new Set(loadLocal().map(r => r.id));
+  const add = [];
+  list.forEach(r => {
+    if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(String(r.date)) || !(Number(r.amount) > 0)) return;
+    const id = r.id ? String(r.id).slice(0, 40) : uid();
+    if (have.has(id)) return;
+    have.add(id);
+    add.push({ id, date: String(r.date), time: /^\d{2}:\d{2}$/.test(String(r.time || '')) ? String(r.time) : '',
+      type: r.type === 'income' ? 'income' : 'expense', amount: round2(Number(r.amount)),
+      category: String(r.category || '').slice(0, 40), party: String(r.party || '').slice(0, 80), note: String(r.note || '').slice(0, 80) });
+  });
+  if (add.length) saveLocalOrThrow(loadLocal().concat(add));
+  toast(t('imported') + ' ' + add.length); render();
+}
+function storageCards(){
+  const sheets = configured(), local = !sheets;
+  return `<div class="card"><b>${t('storage')}</b>
+    <p style="margin:6px 0 0">${sheets ? t('storage_sheets') : t('storage_local')}</p>
+    ${local ? `<p class="muted">${t('local_hint')}</p>` : ''}
+    ${local && isStandalone() ? `<p class="muted"><b>${t('standalone_warn')}</b></p>` : ''}</div>
+  <div class="card"><b>${t('backup')}</b>
+    <button class="btn alt" data-act="export-csv">${t('export_csv')}</button>
+    ${local ? `<button class="btn alt" data-act="export-json">${t('export_json')}</button>
+    <button class="btn alt" data-act="import-json">${t('import_json')}</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>` : ''}</div>`;
+}
+const localBanner = () => (!configured() && isStandalone())
+  ? `<div class="card" style="border-color:var(--exp)"><p class="muted" style="margin:0"><b>${t('standalone_warn')}</b></p></div>` : '';
 
 /* ---------- toast ---------- */
 let toastTimer;
@@ -298,7 +607,7 @@ function tiles(list){
 }
 function viewDay(){
   const list = state.rows.filter(r => r.date === state.day).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-  return `<div class="datebar">
+  return `${localBanner()}<div class="datebar">
     <button class="navbtn" data-act="day-prev" aria-label="previous day">‹</button>
     <label class="datepick"><span>${esc(fmtDate(state.day))}</span><input type="date" id="dayInput" value="${state.day}" aria-label="${t('date')}"></label>
     <button class="navbtn" data-act="day-next" aria-label="next day">›</button></div>
@@ -358,12 +667,13 @@ function viewAdd(){
     <button class="btn" data-act="paste-save">${t('read_save')}</button></div>`;
 }
 function viewSettings(){
-  return `${!configured() ? `<div class="card" style="border-color:var(--brand)"><b>${t('set_first')}</b></div>` : ''}
+  return `${storageCards()}
     <div class="card">
+      <b>${t('sheets_title')}</b>
       <label class="f">${t('set_url')}<input class="in" id="s_url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(state.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
       <label class="f">${t('set_key')}<input class="in" id="s_key" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(state.key)}"></label>
       <p class="muted">${t('set_hint')}</p>
-      <button class="btn" data-act="set-save">${t('set_save')}</button></div>
+      <button class="btn" data-act="set-save">${t('set_save')}</button>${configured() ? `<button class="btn danger" data-act="disconnect">${t('disconnect')}</button>` : ''}</div>
     <div class="card"><b>${t('set_lang')}</b>
       <div class="seg" role="group">
         <button data-act="lang" data-v="th" aria-pressed="${state.lang === 'th'}">ไทย</button>
@@ -417,7 +727,7 @@ const closeModal = () => { $('#modal').innerHTML = ''; };
 /* ---------- actions ---------- */
 async function guarded(fn){
   if (state.busy) return; state.busy = true;
-  try { await fn(); } catch(e){ toast(t('net_err') + ': ' + e.message); } finally { state.busy = false; }
+  try { await fn(); } catch(e){ toast((configured() ? t('net_err') + ': ' : '') + e.message); } finally { state.busy = false; }
 }
 const actions = {
   tab: el => { state.view = el.dataset.v; render(); window.scrollTo(0, 0); },
@@ -433,27 +743,22 @@ const actions = {
   'add-save': () => guarded(async () => {
     const f = readForm('a_');
     if (!(parseFloat(f.amount.replace(/,/g, '')) > 0)) return toast(t('amount'));
-    const r = await apiPost({ action: 'add', ...f });
-    if (!r.ok) throw new Error(r.error || '');
-    toast(t('saved')); state.day = r.entry.date; state.view = 'day'; await refresh(true); render();
+    const e = await dataAdd(f);
+    toast(t('saved')); state.day = e.date; state.view = 'day'; await refresh(true); render();
   }),
   'edit-save': el => guarded(async () => {
     const f = readForm('e_');
-    const r = await apiPost({ action: 'update', id: el.dataset.id, ...f });
-    if (!r.ok) throw new Error(r.error || '');
+    await dataUpdate(el.dataset.id, f);
     closeModal(); toast(t('updated')); await refresh(true);
   }),
   'edit-del': el => guarded(async () => {
     if (!confirm(t('confirm_del'))) return;
-    const r = await apiPost({ action: 'delete', id: el.dataset.id });
-    if (!r.ok) throw new Error(r.error || '');
+    await dataDelete(el.dataset.id);
     closeModal(); toast(t('deleted')); await refresh(true);
   }),
   'paste-preview': () => guarded(async () => {
     const text = $('#p_text').value; if (!text.trim()) return;
-    const r = await apiPost({ action: 'parse', text });
-    if (!r.ok) throw new Error(r.error || '');
-    const p = r.parsed, u = v => v ? esc(v) : `<span class="muted">${t('unknown')}</span>`;
+    const p = parseSlip(text), u = v => v ? esc(v) : `<span class="muted">${t('unknown')}</span>`;
     $('#p_prev').innerHTML = `<div class="parsed"><b>${t('found')}</b>
       <div><span>${t('amount')}</span><span>${p.amount ? money(p.amount) : u('')}</span></div>
       <div><span>${t('date')}</span><span>${u(p.date)}</span></div>
@@ -463,18 +768,54 @@ const actions = {
   }),
   'paste-save': () => guarded(async () => {
     const text = $('#p_text').value; if (!text.trim()) return;
-    const body = { action: 'add', text, category: $('#p_cat').value };
-    let r = await apiPost(body);
-    if (r.duplicate) { if (!confirm(t('dup_ask'))) return; r = await apiPost({ ...body, force: true }); }
-    if (!r.ok) throw new Error(r.error || '');
-    toast(r.message || t('saved')); state.day = r.entry.date; state.view = 'day'; await refresh(true); render();
+    const p = parseSlip(text), category = $('#p_cat').value, type = typeOfCat(category);
+    if (!(p.amount > 0)) return toast(t('rv_noamt'));
+    const date = p.date || today;
+    if (isDup(date, p.time, p.amount) && !confirm(t('dup_ask'))) return;
+    const party = type === 'income' ? (p.from || p.to) : (p.to || p.from);
+    const e = await dataAdd({ amount: p.amount, date, time: p.time, category, type, party, text: text.slice(0, 600) });
+    toast(t('saved')); state.day = e.date; state.view = 'day'; await refresh(true); render();
   }),
   'set-save': () => guarded(async () => {
+    const prev = { url: state.url, key: state.key };
     state.url = $('#s_url').value.trim(); state.key = $('#s_key').value.trim();
+    try {
+      const r = await apiGet({ action: 'ping' });
+      if (!r.ok) throw new Error(r.error || '');
+    } catch (e) { state.url = prev.url; state.key = prev.key; throw e; }
     store.set('sb_url', state.url); store.set('sb_key', state.key);
-    const r = await apiGet({ action: 'ping' });
-    if (!r.ok) throw new Error(r.error || '');
+    state.rows = store.get('sb_rows', []);
     toast(t('set_ok')); await refresh(true); state.view = 'day'; render();
+  }),
+  disconnect: () => {
+    if (!confirm(t('disc_confirm'))) return;
+    state.url = ''; state.key = ''; store.set('sb_url', ''); store.set('sb_key', '');
+    state.rows = loadLocal(); render();
+  },
+  'export-csv': () => exportCSV(),
+  'export-json': () => download('slipbook-backup-' + today + '.json', 'application/json',
+    JSON.stringify({ app: 'slipbook', v: 1, exportedAt: new Date().toISOString(), rows: loadLocal() })),
+  'import-json': () => { const f = $('#importFile'); if (f) f.click(); },
+  'rv-cat': el => {
+    if (!state.review) return;
+    state.review.category = el.dataset.v;
+    document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el ? 'true' : 'false'));
+    $('#rvSave').disabled = false;
+  },
+  'rv-cancel': () => { state.review = null; closeModal(); },
+  'rv-save': () => guarded(async () => {
+    const rv = state.review; if (!rv || !rv.category) return;
+    const f = { amount: $('#r_amount').value.trim(), date: $('#r_date').value, time: $('#r_time').value, category: rv.category };
+    const amt = cleanNum(f.amount);
+    if (!(amt > 0)) return toast(t('amount'));
+    if (!f.date) return toast(t('date'));
+    if (isDup(f.date, f.time, amt) && !confirm(t('dup_ask'))) return;
+    f.type = typeOfCat(rv.category);
+    f.party = f.type === 'income' ? (rv.p.from || rv.p.to) : (rv.p.to || rv.p.from);
+    f.text = rv.text.slice(0, 600);
+    await dataAdd(f);
+    state.review = null; closeModal();
+    toast(t('saved')); state.day = f.date; state.view = 'day'; await refresh(true); render();
   })
 };
 document.addEventListener('click', ev => {
@@ -484,15 +825,22 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('change', ev => {
   if (ev.target.id === 'dayInput' && ev.target.value) { state.day = ev.target.value; render(); }
+  if (ev.target.id === 'importFile' && ev.target.files && ev.target.files[0]) {
+    const input = ev.target, file = input.files[0];
+    guarded(async () => { try { await importBackup(file); } finally { input.value = ''; } });
+  }
 });
 $('#btnSync').addEventListener('click', () => refresh(false));
 $('#btnLang').addEventListener('click', () => { state.lang = state.lang === 'th' ? 'en' : 'th'; store.set('sb_lang', state.lang); render(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(true); });
 
 /* ---------- start ---------- */
-if (!configured()) state.view = 'settings';
+state.rows = configured() ? store.get('sb_rows', []) : loadLocal();
+try { if (!configured() && navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
 render();
 refresh(true);
+handleIncoming();
+window.addEventListener('hashchange', handleIncoming);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
