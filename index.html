@@ -282,8 +282,8 @@ function donut(list, type){
 /* ---------- views ---------- */
 function entryRow(r){
   const sign = r.type === 'income' ? '+' : '−';
-  const title = r.party || catLabel(r.category);
-  const sub = [r.time, r.party ? catLabel(r.category) : '', r.note].filter(Boolean).join(' · ');
+  const title = catLabel(r.category);
+  const sub = [r.time, r.note].filter(Boolean).join(' · ');
   return `<button class="row" data-act="edit" data-id="${esc(r.id)}">
     <span class="dot" style="background:${catColor(r.category)}"></span>
     <span class="main"><span class="t" style="display:block">${esc(title)}</span><span class="s">${esc(sub)}</span></span>
