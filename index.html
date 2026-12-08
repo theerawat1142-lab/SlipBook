@@ -99,6 +99,15 @@ nav button[aria-current="page"]{color:var(--brand)}
 .chip[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
 .cdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;flex:none}
 details summary{cursor:pointer;min-height:32px}
+#syncbar{position:sticky;top:0;z-index:6;margin:0 -16px;padding:8px 16px;background:var(--soft);color:var(--muted);
+  font-size:13px;text-align:center;border-bottom:1px solid var(--line)}
+#syncbar.warn{background:#fef3c7;color:#92400e;cursor:pointer;font-weight:600}
+@media (prefers-color-scheme:dark){ #syncbar.warn{background:#3a2e10;color:#fcd34d} }
+.row.pending{opacity:.6}
+.batch{margin:10px 0 0;padding:0;list-style:none}
+.batch li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.batch li:first-child{border-top:0}
+.batch .skip{color:var(--danger)}
 </style>
 </head>
 <body>
@@ -110,6 +119,7 @@ details summary{cursor:pointer;min-height:32px}
       <button class="icon-btn" id="btnLang" aria-label="language">EN</button>
     </div>
   </header>
+  <div id="syncbar" role="status" aria-live="polite" hidden></div>
   <main id="view"></main>
 </div>
 <nav><div class="in-nav" id="nav"></div></nav>
@@ -157,7 +167,7 @@ const T = {
     day_empty:'วันนี้ยังไม่มีรายการ แชร์สลิปเข้า Shortcut หรือกดแท็บ "เพิ่ม"',
     daily:'รับ-จ่ายรายวัน', by_cat:'สัดส่วนตามหมวดหมู่', total:'รวม',
     add_manual:'กรอกเอง', add_paste:'วางข้อความสลิป', amount:'ยอดเงิน (บาท)', date:'วันที่', time:'เวลา',
-    category:'หมวดหมู่', party:'ชื่อผู้รับ/ผู้โอน', note:'โน้ต', save:'บันทึก', cancel:'ยกเลิก', del:'ลบรายการ',
+    category:'หมวดหมู่', party:'ชื่อผู้รับ', note:'โน้ต', save:'บันทึก', cancel:'ยกเลิก', del:'ลบรายการ',
     edit:'แก้ไขรายการ', slip_text:'ข้อความจากสลิป', preview:'ลองอ่านดูก่อน', read_save:'อ่านและบันทึก',
     pick_cat:'เลือกหมวดหมู่', found:'ที่อ่านได้', unknown:'อ่านไม่ได้', from:'ผู้โอน', to:'ผู้รับ',
     saved:'บันทึกแล้ว', updated:'แก้ไขแล้ว', deleted:'ลบแล้ว', confirm_del:'ลบรายการนี้?',
@@ -177,7 +187,15 @@ const T = {
     imported:'นำเข้าแล้ว', import_bad:'ไฟล์ไม่ถูกต้อง', sheets_title:'เชื่อมต่อ Google Sheets (ไม่บังคับ)',
     disconnect:'ตัดการเชื่อมต่อ (กลับไปเก็บในเครื่อง)',
     disc_confirm:'ตัดการเชื่อมต่อ? ข้อมูลใน Google Sheets ยังอยู่ แต่แอปจะแสดงเฉพาะข้อมูลที่เก็บในเครื่องนี้',
-    store_fail:'เก็บข้อมูลลงเครื่องไม่ได้ (พื้นที่เต็มหรือเปิดโหมดส่วนตัวอยู่)'
+    store_fail:'เก็บข้อมูลลงเครื่องไม่ได้ (พื้นที่เต็มหรือเปิดโหมดส่วนตัวอยู่)',
+    sync_busy:'กำลังซิงก์ {n} รายการ…', sync_fail:'⚠ ยังไม่ได้ซิงก์ {n} รายการ — จะลองใหม่อัตโนมัติ แตะเพื่อลองเดี๋ยวนี้',
+    multi_warn:'ในภาพมีหลายสลิปหรือหลายรายการ จึงไม่ได้บันทึก — แคปทีละรายการ',
+    rv_nodate:'อ่านวันที่ไม่ได้ ใช้วันนี้ไว้ก่อน (ติดป้าย ⚠ ตรวจวันที่) — แก้ได้',
+    rv_income:'ตรวจพบเป็นเงินเข้า เลือกเป็นรายรับให้แล้ว',
+    batch_title:'สลิป {n} ใบ', batch_hint:'เลือกหมวดเดียวใช้กับทั้งชุด รายการที่เป็นเงินเข้าจะไปอยู่ที่ "รายรับอื่น ๆ" ถ้าหมวดที่เลือกไม่ใช่หมวดรายรับ',
+    batch_save:'บันทึก {n} รายการ', batch_done:'บันทึกแล้ว {n} รายการ', skipped:'ข้าม',
+    sk_multi:'หลายรายการในภาพ', sk_noamt:'อ่านยอดไม่ได้', sk_dup:'ซ้ำกับที่มีอยู่',
+    disc_queue:'มี {n} รายการที่ยังไม่ซิงก์ จะหายไป'
   },
   en: {
     tab_day:'Daily', tab_month:'Monthly', tab_add:'Add', tab_settings:'Settings',
@@ -185,7 +203,7 @@ const T = {
     day_empty:'No entries for this day. Share a slip to the Shortcut or use the "Add" tab.',
     daily:'Income vs expense by day', by_cat:'Share by category', total:'Total',
     add_manual:'Manual', add_paste:'Paste slip text', amount:'Amount (THB)', date:'Date', time:'Time',
-    category:'Category', party:'Payee / payer', note:'Note', save:'Save', cancel:'Cancel', del:'Delete entry',
+    category:'Category', party:'Payee', note:'Note', save:'Save', cancel:'Cancel', del:'Delete entry',
     edit:'Edit entry', slip_text:'Slip text', preview:'Preview parse', read_save:'Read & save',
     pick_cat:'Choose a category', found:'Detected', unknown:'not found', from:'From', to:'To',
     saved:'Saved', updated:'Updated', deleted:'Deleted', confirm_del:'Delete this entry?',
@@ -205,16 +223,26 @@ const T = {
     imported:'Imported', import_bad:'Invalid file', sheets_title:'Connect Google Sheets (optional)',
     disconnect:'Disconnect (use on-device storage)',
     disc_confirm:'Disconnect? Your Google Sheet keeps its data, but the app will show only data stored on this device.',
-    store_fail:'Could not save on this device (storage full or private browsing).'
+    store_fail:'Could not save on this device (storage full or private browsing).',
+    sync_busy:'Syncing {n} item(s)…', sync_fail:'⚠ {n} item(s) not synced yet — retrying automatically. Tap to retry now.',
+    multi_warn:'This image holds several slips or entries, so nothing was saved — capture one at a time.',
+    rv_nodate:'Date unreadable — using today (tagged ⚠ ตรวจวันที่). You can change it.',
+    rv_income:'Detected incoming money — set as income',
+    batch_title:'{n} slips', batch_hint:'One category for the whole set. Incoming money goes to "Other income" unless you pick an income category.',
+    batch_save:'Save {n}', batch_done:'Saved {n}', skipped:'skipped',
+    sk_multi:'several entries in one image', sk_noamt:'amount unreadable', sk_dup:'already saved',
+    disc_queue:'{n} unsynced item(s) will be lost'
   }
 };
 
 /* ---------- state ---------- */
 const today = isoOf(new Date());
+const loadQueue = () => { const q = store.get('sb_queue', []); return Array.isArray(q) ? q.filter(o => o && o.id && o.op) : []; };
 const state = {
   lang: store.get('sb_lang', (navigator.language || 'th').toLowerCase().startsWith('th') ? 'th' : 'en'),
   url: store.get('sb_url', ''), key: store.get('sb_key', ''),
-  rows: [], syncedAt: store.get('sb_synced', 0), review: null,
+  rows: [], server: [], queue: loadQueue(), syncing: false, syncFail: 0, syncErr: '', rev: 0, needRefresh: false, batch: null,
+  syncedAt: store.get('sb_synced', 0), review: null,
   view: 'day', day: today, month: today.slice(0, 7), pie: 'expense', addMode: 'manual', busy: false
 };
 const t = k => (T[state.lang] || T.th)[k] || k;
@@ -242,215 +270,417 @@ async function apiGet(params){
   return readJSON(await fetch(u.toString(), { redirect: 'follow' }));
 }
 async function apiPost(body){
-  const res = await fetch(state.url, { method: 'POST', redirect: 'follow',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, key: state.key }) });
-  return readJSON(res);
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 25000);
+  try {
+    const res = await fetch(state.url, { method: 'POST', redirect: 'follow', signal: ac.signal,
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, key: state.key }) });
+    return await readJSON(res);
+  } finally { clearTimeout(to); }
 }
 async function refresh(silent){
   if (!configured()) {
     const local = loadLocal();
-    if (JSON.stringify(local) !== JSON.stringify(state.rows)) { state.rows = local; render(); }
+    if (JSON.stringify(local) !== JSON.stringify(state.rows)) { state.rows = local; if (state.view !== 'add') render(); }
     return;
   }
-  const btn = $('#btnSync'); btn.style.opacity = .5;
+  if (state.queue.length || state.syncing) { state.needRefresh = true; flush(); return; }  // send our changes first
+  const btn = $('#btnSync'), rev = state.rev; btn.style.opacity = .5;
   try {
     const r = await apiGet({ action: 'list' });
     if (!r.ok) throw new Error(r.error || t('net_err'));
-    state.rows = r.rows; state.syncedAt = Date.now();
-    store.set('sb_rows', state.rows); store.set('sb_synced', state.syncedAt);
-    render();
+    if (rev === state.rev && !state.queue.length && !state.syncing) {   // skip if the user changed something meanwhile
+      state.server = r.rows; state.syncedAt = Date.now();
+      store.set('sb_rows', state.server); store.set('sb_synced', state.syncedAt);
+      recompute(); if (state.view !== 'add') render();
+    }
   } catch(e){ if (!silent) toast(t('net_err') + ': ' + e.message); }
   btn.style.opacity = 1;
 }
 
-/* ---------- slip reader (same logic as apps-script/Code.gs) ---------- */
-const pad2 = pad;
+/* ---------- slip reader (identical to apps-script/Code.gs between @@PARSER markers) ---------- */
 const round2 = n => Math.round(n * 100) / 100;
-const MONTH_NAMES = [
-  ['มกราคม', 'ม.ค.', 'january', 'jan'], ['กุมภาพันธ์', 'ก.พ.', 'february', 'feb'],
-  ['มีนาคม', 'มี.ค.', 'march', 'mar'], ['เมษายน', 'เม.ย.', 'april', 'apr'],
-  ['พฤษภาคม', 'พ.ค.', 'may'], ['มิถุนายน', 'มิ.ย.', 'june', 'jun'],
-  ['กรกฎาคม', 'ก.ค.', 'july', 'jul'], ['สิงหาคม', 'ส.ค.', 'august', 'aug'],
-  ['กันยายน', 'ก.ย.', 'september', 'sept', 'sep'], ['ตุลาคม', 'ต.ค.', 'october', 'oct'],
-  ['พฤศจิกายน', 'พ.ย.', 'november', 'nov'], ['ธันวาคม', 'ธ.ค.', 'december', 'dec']
-];
-const MONTH_MAP = {};
-MONTH_NAMES.forEach(function (names, i) {
-  names.forEach(function (n) { MONTH_MAP[n.replace(/\./g, '').toLowerCase()] = i + 1; });
-});
-const MONTH_RE = Object.keys(MONTH_MAP)
-  .sort(function (a, b) { return b.length - a.length; })
-  .map(function (k) { return k.split('').join('\\.?') + '\\.?'; })
-  .join('|');
-const DATE_DMY = new RegExp('(\\d{1,2})\\s*(' + MONTH_RE + ')\\s*(\\d{2,4})(?!\\d)', 'i');
-const DATE_MDY = new RegExp('(' + MONTH_RE + ')\\s*(\\d{1,2})(?:st|nd|rd|th)?,?\\s*(\\d{4})', 'i');
-const DATE_NUM = /(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?!\d)/;
+const parseSlip = (function () {
+  'use strict';
 
-function parseSlip(raw) {
-  const text = String(raw || '')
-    .replace(/[​-‍﻿]/g, '')
-    .replace(/(\d)\s*,\s*(?=\d{3})/g, '$1,');
-  const lines = text.split(/\r?\n/).map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
-  const dt = findDateTime(lines.join(' '));
-  const names = findParties(lines);
-  return { date: dt.date, time: dt.time, amount: findAmount(lines), from: names.from, to: names.to };
-}
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function round2(n) { return Math.round(n * 100) / 100; }
 
-function toGregorian(y) {
-  if (y < 100) y = y >= 40 ? 2500 + y : 2000 + y; // 69 -> 2569 (พ.ศ.), 26 -> 2026
-  if (y > 2400) y -= 543;
-  return y;
-}
+  function lev(a, b) {
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
 
-function mkDate(d, mo, y) {
-  y = toGregorian(+y); d = +d; mo = +mo;
-  if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
-  return y + '-' + pad2(mo) + '-' + pad2(d);
-}
+  /* ---------- dates ---------- */
+  var MONTH_NAMES = [
+    ['มกราคม', 'ม.ค.', 'january', 'jan'], ['กุมภาพันธ์', 'ก.พ.', 'february', 'feb'],
+    ['มีนาคม', 'มี.ค.', 'march', 'mar'], ['เมษายน', 'เม.ย.', 'april', 'apr'],
+    ['พฤษภาคม', 'พ.ค.', 'may'], ['มิถุนายน', 'มิ.ย.', 'june', 'jun'],
+    ['กรกฎาคม', 'ก.ค.', 'july', 'jul'], ['สิงหาคม', 'ส.ค.', 'august', 'aug'],
+    ['กันยายน', 'ก.ย.', 'september', 'sept', 'sep'], ['ตุลาคม', 'ต.ค.', 'october', 'oct'],
+    ['พฤศจิกายน', 'พ.ย.', 'november', 'nov'], ['ธันวาคม', 'ธ.ค.', 'december', 'dec']
+  ];
+  var MONTH_MAP = {};
+  MONTH_NAMES.forEach(function (names, i) {
+    names.forEach(function (n) { MONTH_MAP[n.replace(/\./g, '').toLowerCase()] = i + 1; });
+  });
+  var MONTH_RE = Object.keys(MONTH_MAP)
+    .sort(function (a, b) { return b.length - a.length; })
+    .map(function (k) { return k.split('').join('\\.?') + '\\.?'; })
+    .join('|');
+  var DATE_DMY = new RegExp('(\\d{1,2})\\s*(' + MONTH_RE + ')\\s*(\\d{2,4})(?!\\d)', 'i');
+  var DATE_MDY = new RegExp('(' + MONTH_RE + ')\\s*(\\d{1,2})(?:st|nd|rd|th)?,?\\s*(\\d{4})', 'i');
+  var DATE_NUM = /(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?!\d)/;
 
-function findTime(s) {
-  let m = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?/i);
-  if (!m) m = s.match(/(\d{1,2})\.(\d{2})\s*น\.?/);
-  if (!m) return '';
-  let h = +m[1];
-  const mi = +m[2];
-  if (m[3]) {
-    if (/pm/i.test(m[3]) && h < 12) h += 12;
-    if (/am/i.test(m[3]) && h === 12) h = 0;
+  function toGregorian(y) {
+    if (y < 100) y = y >= 40 ? 2500 + y : 2000 + y;
+    if (y > 2400) y -= 543;
+    return y;
   }
-  return h > 23 || mi > 59 ? '' : pad2(h) + ':' + pad2(mi);
-}
+  function mkDate(d, mo, y) {
+    y = toGregorian(+y); d = +d; mo = +mo;
+    if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    return y + '-' + pad2(mo) + '-' + pad2(d);
+  }
+  function findTime(s) {
+    var m = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?/i);
+    if (!m) m = s.match(/(\d{1,2})\.(\d{2})\s*น\.?/);
+    if (!m) return '';
+    var h = +m[1], mi = +m[2];
+    if (m[3]) {
+      if (/pm/i.test(m[3]) && h < 12) h += 12;
+      if (/am/i.test(m[3]) && h === 12) h = 0;
+    }
+    return h > 23 || mi > 59 ? '' : pad2(h) + ':' + pad2(mi);
+  }
+  function findDateTime(flat) {
+    var date = '', end = 0, m;
+    if ((m = flat.match(DATE_DMY))) {
+      date = mkDate(m[1], MONTH_MAP[m[2].replace(/\./g, '').toLowerCase()], m[3]);
+      end = m.index + m[0].length;
+    }
+    if (!date && (m = flat.match(DATE_MDY))) {
+      date = mkDate(m[2], MONTH_MAP[m[1].replace(/\./g, '').toLowerCase()], m[3]);
+      end = m.index + m[0].length;
+    }
+    if (!date && (m = flat.match(DATE_NUM))) {
+      date = mkDate(m[1], m[2], m[3]);
+      end = m.index + m[0].length;
+    }
+    var time = findTime(flat.slice(end, end + 40)) || findTime(flat);
+    return { date: date, time: time };
+  }
 
-function findDateTime(flat) {
-  let date = '', end = 0, m;
-  if ((m = flat.match(DATE_DMY))) {
-    date = mkDate(m[1], MONTH_MAP[m[2].replace(/\./g, '').toLowerCase()], m[3]);
-    end = m.index + m[0].length;
+  // KKP: reference "069" + yyyyMMddHHmm + digits   (e.g. 0692026120111410691)
+  // SCB: reference starts with yyyyMMdd            (e.g. 202612071tid81tuh...)
+  function dateFromRef(lines) {
+    var i, m, d, t;
+    for (i = 0; i < lines.length; i++) {
+      m = lines[i].match(/^069(20\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\d*$/);
+      if (m) {
+        d = mkDate(m[3], m[2], m[1]);
+        t = +m[4] < 24 && +m[5] < 60 ? m[4] + ':' + m[5] : '';
+        if (d) return { date: d, time: t, kind: 'kkp' };
+      }
+    }
+    for (i = 0; i < lines.length; i++) {
+      m = lines[i].match(/(?:รหัสอ้างอิง|ref(?:erence)?\.?)\s*[:：]?\s*(20\d{2})(\d{2})(\d{2})(?=[A-Za-z0-9])/i);
+      if (m && (d = mkDate(m[3], m[2], m[1]))) return { date: d, time: '', kind: 'scb' };
+    }
+    return null;
   }
-  if (!date && (m = flat.match(DATE_MDY))) {
-    date = mkDate(m[2], MONTH_MAP[m[1].replace(/\./g, '').toLowerCase()], m[3]);
-    end = m.index + m[0].length;
-  }
-  if (!date && (m = flat.match(DATE_NUM))) {
-    date = mkDate(m[1], m[2], m[3]);
-    end = m.index + m[0].length;
-  }
-  const time = findTime(flat.slice(end, end + 40)) || findTime(flat);
-  return { date: date, time: time };
-}
 
-function findAmount(lines) {
-  const DEC = /(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?!\d)/;
-  const UNIT = /(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})\s*(?:บาท|THB|baht)/i;
-  const INT_UNIT = /(\d{1,3}(?:,\d{3})+|\d+)\s*(?:บาท|THB|baht)/i;
-  const FEE = /ค่าธรรมเนียม|ค่าบริการ|fee|charge/i;
-  const LABEL = /จำนวนเงิน|จำนวน|ยอดเงิน|ยอดโอน|ยอดชำระ|amount|total/i;
-  const num = function (m) { return round2(parseFloat(m[1].replace(/,/g, '') + '.' + m[2])); };
-  let i, m;
-  for (i = 0; i < lines.length; i++) {
-    if (FEE.test(lines[i]) || !LABEL.test(lines[i])) continue;
-    m = lines[i].match(DEC);
-    if (!m && i + 1 < lines.length && !FEE.test(lines[i + 1])) m = lines[i + 1].match(DEC);
-    if (m && num(m) > 0) return num(m);
-  }
-  for (i = 0; i < lines.length; i++) {
-    if (FEE.test(lines[i])) continue;
-    m = lines[i].match(UNIT);
-    if (m && num(m) > 0) return num(m);
-  }
-  let best = 0;
-  for (i = 0; i < lines.length; i++) {
-    if (FEE.test(lines[i])) continue;
-    m = lines[i].match(DEC);
-    if (m && num(m) > best) best = num(m);
-  }
-  if (best > 0) return best;
-  for (i = 0; i < lines.length; i++) {
-    if (FEE.test(lines[i])) continue;
-    m = lines[i].match(INT_UNIT);
-    if (m && parseInt(m[1].replace(/,/g, ''), 10) > 0) return parseInt(m[1].replace(/,/g, ''), 10);
-  }
-  return 0;
-}
+  /* ---------- amount ---------- */
+  var DEC = /(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?!\d)/;
+  var UNIT = /(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})\s*(?:บาท|THB|baht)/i;
+  var INT_UNIT = /(\d{1,3}(?:,\d{3})+|\d+)\s*(?:บาท|THB|baht)/i;
+  var PLUS = /\+\s*(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?!\d)/;
+  var FEE = /ค่าธรรมเนียม|ค่าบริการ|fee|charge/i;
+  var BAL = /ยอดเงินที่ใช้ได้|ยอดคงเหลือ|เงินคงเหลือ|คงเหลือ|available|balance/i;
+  var LABEL = /จำนวนเงิน|จำนวน|ยอดเงิน|ยอดโอน|ยอดชำระ|amount|total/i;
+  function num(m) { return round2(parseFloat(m[1].replace(/,/g, '') + '.' + m[2])); }
 
-const NAME_START = /^(?:นาย|นางสาว|นาง|น\.ส\.|นส\.|ด\.ช\.|ด\.ญ\.|เด็กชาย|เด็กหญิง|บริษัท|บจก|หจก|บมจ|ร้าน|คุณ|(?:mr|mrs|ms|miss)(?=[\s.]))/i;
+  function findAmount(lines, income) {
+    var i, m, k, skip = {};
+    for (i = 0; i < lines.length; i++) {
+      if (!BAL.test(lines[i])) continue;
+      skip[i] = true;
+      for (k = i + 1; k <= i + 3 && k < lines.length; k++) {
+        if (DEC.test(lines[k]) && !PLUS.test(lines[k]) && !/^\d{1,2}[\/\-]\d/.test(lines[k])) skip[k] = true;
+      }
+    }
+    var usable = function (j) { return !skip[j] && !FEE.test(lines[j]); };
 
-function looksLikeName(v) {
-  return !!v && v.length >= 2 && /\p{L}/u.test(v) && !/^[xX\d\-\s]+$/.test(v) &&
-    !/^(?:ธ\.|ธนาคาร|bank|พร้อมเพย์|promptpay)/i.test(v);
-}
-
-function tidyName(s) { return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 60); }
-
-function findParties(lines) {
-  const FROM = /^(?:จาก|from(?=[\s:：]|$))[\s:：]*(.*)$/i;
-  const TO = /^(?:ถึง|ไปยัง|ไปที่|to(?=[\s:：]|$))[\s:：]*(.*)$/i;
-  let from = '', to = '';
-  for (let i = 0; i < lines.length; i++) {
-    let which = 'from';
-    let m = lines[i].match(FROM);
-    if (!m) { m = lines[i].match(TO); which = 'to'; }
-    if (!m) continue;
-    let v = m[1].trim();
-    if (!looksLikeName(v) && i + 1 < lines.length && looksLikeName(lines[i + 1])) v = lines[i + 1];
-    if (!looksLikeName(v)) continue;
-    if (which === 'from' && !from) from = v;
-    if (which === 'to' && !to) to = v;
+    if (income) {
+      for (i = 0; i < lines.length; i++) {
+        if (!usable(i)) continue;
+        m = lines[i].match(PLUS);
+        if (m && num(m) > 0) return num(m);
+      }
+    }
+    for (i = 0; i < lines.length; i++) {
+      if (!usable(i) || !LABEL.test(lines[i])) continue;
+      m = lines[i].match(DEC);
+      if (!m && i + 1 < lines.length && usable(i + 1)) m = lines[i + 1].match(DEC);
+      if (m && num(m) > 0) return num(m);
+    }
+    for (i = 0; i < lines.length; i++) {
+      if (!usable(i)) continue;
+      m = lines[i].match(UNIT);
+      if (m && num(m) > 0) return num(m);
+    }
+    var best = 0;
+    for (i = 0; i < lines.length; i++) {
+      if (!usable(i)) continue;
+      m = lines[i].match(DEC);
+      if (m && num(m) > best) best = num(m);
+    }
+    if (best > 0) return best;
+    for (i = 0; i < lines.length; i++) {
+      if (!usable(i)) continue;
+      m = lines[i].match(INT_UNIT);
+      if (m && parseInt(m[1].replace(/,/g, ''), 10) > 0) return parseInt(m[1].replace(/,/g, ''), 10);
+    }
+    return 0;
   }
-  if (!from && !to) {
-    const names = lines.filter(function (l) { return NAME_START.test(l); });
-    if (names.length) { from = names[0]; to = names[1] || names[0]; }
+
+  /* ---------- names (recipient found by anchors) ---------- */
+  // masked account number: needs at least one mask char and 2+ digits
+  var ACCT = /^[xX×✕*•\-\s\d]*[xX×✕*•][xX×✕*•\-\s\d]*\d{2,}[xX×✕*•\-\s\d]*$/;
+  // biller / merchant id lines
+  var IDLINE = /^(?:biller\s*id\b.*|\d{9,})$/i;
+  var BANK_LINE = /^(?:ธ\.\s*\S+|ธนาคาร\S*|เกียรตินาคินภัทร|กสิกรไทย|ไทยพาณิชย์|กรุงเทพ|กรุงไทย|กรุงศรี(?:อยุธยา)?|ทีเอ็มบีธนชาต|ทหารไทยธนชาต|ออมสิน|ธกส|uob|ttb|kbank|scb|kkp|bbl|ktb)$/i;
+  var LABEL_LINE = /^(?:รหัส|หมายเลข|เลขที่|biller|ref\b|prompt|pay\W*$|พร้อมเพย์|จาก$|ไปยัง$|ถึง$|to$|from$|วันที่|จำนวน|ค่าธรรมเนียม|make$|by kbank|k\+|kkp|better|สแกน|ตรวจสอบ|ผู้รับเงิน|จ่าย|โอนเงิน|ชำระ)/i;
+  var NAME_START = /^(?:นาย|นางสาว|นาง|น\.ส\.|นส\.|ด\.ช\.|ด\.ญ\.|เด็กชาย|เด็กหญิง|บริษัท|บจก|หจก|บมจ|ร้าน|คุณ|(?:mr|mrs|ms|miss)(?=[\s.]))/i;
+
+  function isJunk(s) {
+    if (/[一-鿿]/.test(s)) return true;           // Chinese OCR garbage from the "Better" watermark
+    if (/[฀-๿]/.test(s)) return false;
+    var t = s.replace(/[^A-Za-z]/g, '').toLowerCase();
+    if (t.length < 2 || s.replace(/\s+/g, '').length > 12 || /\d/.test(s)) return false;
+    return lev(t, 'better') <= 3;
   }
-  return { from: tidyName(from), to: tidyName(to) };
-}
+  function skippable(s) {
+    return !s || isJunk(s) || BANK_LINE.test(s) || LABEL_LINE.test(s);
+  }
+  function looksLikeName(s) {
+    return !!s && s.length >= 2 && /\p{L}/u.test(s) && !ACCT.test(s) && !IDLINE.test(s) &&
+      !/^[xX\d\-\s]+$/.test(s) && !skippable(s);
+  }
+  function tidyName(s) { return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 60); }
+
+  function stripLabel(s) { return s.replace(/^(?:จาก|ไปยัง|ไปที่|ถึง|from|to)(?=[\s:：])[\s:：]*/i, ''); }
+
+  function lastNameBefore(lines, from, stop) {
+    for (var i = from; i > stop; i--) {
+      var v = stripLabel(lines[i]);
+      if (looksLikeName(v)) return v;
+    }
+    return '';
+  }
+
+  function legacyParties(lines) {
+    var FROM = /^(?:จาก|from(?=[\s:：]|$))[\s:：]*(.*)$/i;
+    var TO = /^(?:ถึง|ไปยัง|ไปที่|to(?=[\s:：]|$))[\s:：]*(.*)$/i;
+    var from = '', to = '', i, m, which, v;
+    for (i = 0; i < lines.length; i++) {
+      which = 'from';
+      m = lines[i].match(FROM);
+      if (!m) { m = lines[i].match(TO); which = 'to'; }
+      if (!m) continue;
+      v = m[1].trim();
+      if (!looksLikeName(v) && i + 1 < lines.length && looksLikeName(lines[i + 1])) v = lines[i + 1];
+      if (!looksLikeName(v)) continue;
+      if (which === 'from' && !from) from = v;
+      if (which === 'to' && !to) to = v;
+    }
+    if (!from && !to) {
+      var names = lines.filter(function (l) { return NAME_START.test(l); });
+      if (names.length) { from = names[0]; to = names[1] || names[0]; }
+    }
+    return { from: from, to: to };
+  }
+
+  function findParties(lines) {
+    var a0 = -1, i;
+    for (i = 0; i < lines.length; i++) if (ACCT.test(lines[i])) { a0 = i; break; }
+    if (a0 < 0) return legacyParties(lines);
+
+    var from = lastNameBefore(lines, a0 - 1, -1);
+    var to = '';
+    for (i = a0 + 1; i < lines.length; i++) {
+      if (ACCT.test(lines[i]) || IDLINE.test(lines[i])) {
+        to = lastNameBefore(lines, i - 1, a0);
+        if (to) break;
+      }
+    }
+    if (!to) {                                   // recipient with no account / id line after it
+      for (i = a0 + 1; i < lines.length; i++) {
+        if (ACCT.test(lines[i]) || IDLINE.test(lines[i])) break;
+        var v = stripLabel(lines[i]); if (looksLikeName(v)) { to = v; break; }
+      }
+    }
+    return { from: from, to: to };
+  }
+
+  /* ---------- flags ---------- */
+  var STATUS = /^(?:จ่ายบิลสำเร็จ|โอนเงินสำเร็จ|ชำระเงินสำเร็จ|จ่ายเงินสำเร็จ|ทำรายการสำเร็จ|payment successful|transfer successful)/i;
+  var INCOME_WORDS = /รายการเงินเข้า|เงินเข้า|เงินโอนเข้า|ได้รับเงิน|รับโอนเงิน|money\s*in|deposit|received/i;
+
+  function parse(raw) {
+    var text = String(raw || '')
+      .replace(/[​-‍﻿]/g, '')
+      .replace(/(\d)\s*,\s*(?=\d{3})/g, '$1,');
+    var lines = text.split(/\r?\n/).map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+
+    var income = lines.some(function (l) { return INCOME_WORDS.test(l); });
+    var plusCount = lines.filter(function (l) { return PLUS.test(l); }).length;
+    var depositCount = lines.filter(function (l) { return /รายการเงินเข้า/.test(l); }).length;
+    var statusCount = lines.filter(function (l) { return STATUS.test(l); }).length;
+    var multi = statusCount >= 2 || plusCount >= 2 || depositCount >= 2;
+    if (!income && plusCount >= 1 && /เข้าบัญชี/.test(text)) income = true;
+
+    var dt = findDateTime(lines.join(' '));
+    var ref = dateFromRef(lines);
+    var date = dt.date, time = dt.time, dateFromRefUsed = false;
+    if (ref && ref.kind === 'kkp') {                 // KKP code is exact -> trust over garbled OCR
+      if (date !== ref.date) dateFromRefUsed = !date;
+      date = ref.date;
+      if (!time && ref.time) time = ref.time;
+    } else if (!date && ref) {
+      date = ref.date; dateFromRefUsed = true;
+    }
+
+    var names = income ? { from: '', to: '' } : findParties(lines);
+    return {
+      date: date, time: time, amount: findAmount(lines, income),
+      from: tidyName(names.from), to: tidyName(names.to),
+      income: income, multi: multi,
+      dateUnknown: !date, dateFromRef: dateFromRefUsed
+    };
+  }
+
+  return parse;
+})();
 
 /* ---------- data layer: on this device, or Google Sheets when connected ---------- */
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const typeOfCat = c => (catOf(c) || {}).type || 'expense';
 const cleanNum = x => round2(parseFloat(String(x).replace(/,/g, '')));
 const isDup = (date, time, amount) => !!time && state.rows.some(r => r.date === date && r.time === time && Math.abs(r.amount - amount) < 0.005);
+const DATE_WARN = '⚠ ตรวจวันที่';
+const INCOME_DEFAULT = 'รายรับอื่น ๆ';
 function saveLocalOrThrow(rows){
   if (!store.set(LOCAL_KEY, rows)) throw new Error(t('store_fail'));
   state.rows = rows;
 }
+
+/* Google Sheets mode: changes appear at once; a queue sends them in the background (retry, same id = no duplicates) */
+function persistQueue(){ if (!store.set('sb_queue', state.queue)) toast(t('store_fail')); }
+function applyQueue(base, queue){
+  const rows = base.slice();
+  queue.forEach(op => {
+    const i = rows.findIndex(r => r.id === op.id);
+    if (op.op === 'add') { if (i < 0) rows.push({ ...op.entry, _p: 1 }); }
+    else if (op.op === 'update') { if (i >= 0) rows[i] = { ...rows[i], ...op.entry, _p: 1 }; }
+    else if (op.op === 'delete') { if (i >= 0) rows.splice(i, 1); }
+  });
+  return rows;
+}
+function recompute(){ state.rows = configured() ? applyQueue(state.server, state.queue) : loadLocal(); }
+function enqueue(op){
+  state.queue.push(op); persistQueue(); state.rev++;
+  recompute(); paintSyncbar(); flush();
+}
+function bodyFor(op){
+  if (op.op === 'add') return { action: 'add', ...op.entry, text: op.text || '', force: true };
+  if (op.op === 'update') return { action: 'update', id: op.id, ...op.entry };
+  return { action: 'delete', id: op.id };
+}
+function mergeServer(op, r){
+  const s = state.server, i = s.findIndex(x => x.id === op.id);
+  if (op.op === 'delete') { if (i >= 0) s.splice(i, 1); return; }
+  const e = r && r.entry ? r.entry : { ...op.entry, id: op.id };
+  if (i >= 0) s[i] = e; else s.push(e);
+}
+function paintSyncbar(){
+  const el = $('#syncbar'), n = state.queue.length;
+  if (!configured() || !n) { el.hidden = true; return; }
+  el.hidden = false;
+  el.className = state.syncFail ? 'warn' : '';
+  el.textContent = (state.syncFail ? t('sync_fail') : t('sync_busy')).replace('{n}', n);
+}
+let retryTimer;
+function scheduleRetry(){
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(flush, Math.min(60000, 4000 * Math.pow(2, Math.max(0, state.syncFail - 1))));
+}
+async function flush(){
+  if (!configured() || state.syncing || !state.queue.length) return;
+  state.syncing = true; clearTimeout(retryTimer);
+  let progressed = false;
+  try {
+    while (state.queue.length) {
+      const op = state.queue[0];
+      let r;
+      try { r = await apiPost(bodyFor(op)); }
+      catch(e){ state.syncFail++; state.syncErr = e.message; break; }
+      if (r && r.ok) mergeServer(op, r);
+      else if (r && (r.duplicate || r.multi)) { toast(r.message || ''); state.needRefresh = true; }
+      else if (op.op !== 'add' && r && /ไม่พบ/.test(r.error || '')) { /* already gone on the server */ }
+      else { state.syncFail++; state.syncErr = (r && r.error) || t('net_err'); break; }
+      const k = state.queue.indexOf(op); if (k >= 0) state.queue.splice(k, 1);
+      persistQueue(); state.syncFail = 0; state.syncErr = ''; progressed = true;
+    }
+  } finally { state.syncing = false; }
+  if (progressed) { store.set('sb_rows', state.server); recompute(); if (state.view !== 'add') render(); }
+  paintSyncbar();
+  if (state.syncFail) scheduleRetry();
+  else if (!state.queue.length && state.needRefresh) { state.needRefresh = false; refresh(true); }
+}
+
 async function dataAdd(f){
   const amount = cleanNum(f.amount);
   if (!(amount > 0)) throw new Error(t('amount'));
   const type = f.type || typeOfCat(f.category);
-  if (configured()) {
-    const r = await apiPost({ action: 'add', ...f, type, amount, force: true });
-    if (!r.ok) throw new Error(r.error || '');
-    return r.entry;
-  }
-  const entry = { id: uid(), date: f.date || today, time: f.time || '', type, amount, category: f.category || '',
+  const category = type === 'income' && typeOfCat(f.category) !== 'income' ? INCOME_DEFAULT : (f.category || '');
+  const entry = { id: uid(), date: f.date || today, time: f.time || '', type, amount, category,
     party: String(f.party || '').slice(0, 80), note: String(f.note || '').slice(0, 80) };
+  if (configured()) { enqueue({ op: 'add', id: entry.id, entry, text: f.text ? String(f.text).slice(0, 600) : '' }); return entry; }
   saveLocalOrThrow(loadLocal().concat(entry));
   return entry;
 }
 async function dataUpdate(id, f){
   const amount = cleanNum(f.amount);
   if (!(amount > 0)) throw new Error(t('amount'));
+  const party = String(f.party || '').slice(0, 80), note = String(f.note || '').slice(0, 80);
   if (configured()) {
-    const r = await apiPost({ action: 'update', id, ...f, amount });
-    if (!r.ok) throw new Error(r.error || '');
+    const entry = { amount, time: f.time || '', category: f.category || '', party, note };
+    if (f.type) entry.type = f.type;
+    if (f.date) entry.date = f.date;
+    enqueue({ op: 'update', id, entry });
     return;
   }
   const rows = loadLocal(), i = rows.findIndex(r => r.id === id);
   if (i < 0) throw new Error('not found');
   rows[i] = { ...rows[i], type: f.type || rows[i].type, amount, date: f.date || rows[i].date, time: f.time || '',
-    category: f.category || '', party: String(f.party || '').slice(0, 80), note: String(f.note || '').slice(0, 80) };
+    category: f.category || '', party, note };
   saveLocalOrThrow(rows);
 }
 async function dataDelete(id){
-  if (configured()) {
-    const r = await apiPost({ action: 'delete', id });
-    if (!r.ok) throw new Error(r.error || '');
-    return;
-  }
+  if (configured()) { enqueue({ op: 'delete', id }); return; }
   saveLocalOrThrow(loadLocal().filter(r => r.id !== id));
 }
 
-/* ---------- slip arriving from the Shortcut: link#s=<base64 of slip text> ---------- */
+/* ---------- slip arriving from the Shortcut: link#s=<base64 of slip text> (several slips joined by a ===== line) ---------- */
+const SLIP_SEP = /\n\s*={3,}\s*\n/;
 function b64ToText(s){
   try { if (s.indexOf('%') >= 0) s = decodeURIComponent(s); } catch(e){}
   s = s.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
@@ -466,24 +696,58 @@ function handleIncoming(){
   let text = '';
   try { text = b64ToText(m[1]); } catch(e){ return toast(t('bad_link')); }
   if (!text.trim()) return toast(t('bad_link'));
-  openReview(text);
+  const parts = text.split(SLIP_SEP).map(s => s.trim()).filter(Boolean);
+  if (parts.length > 1) openBatch(parts); else openReview(parts[0] || text);
+}
+function chipGroups(selected){
+  return ['expense', 'income'].map(type => `<p class="muted" style="margin:14px 0 0">${t(type)}</p><div class="chips">` +
+    CATS[type].map(c => `<button type="button" class="chip" data-act="rv-cat" data-v="${esc(c[0])}" aria-pressed="${key(c[0]) === key(selected)}"><i class="cdot" style="background:${c[2]}"></i>${esc(c[state.lang === 'th' ? 0 : 1])}</button>`).join('') + '</div>').join('');
 }
 function openReview(text){
   const p = parseSlip(text);
-  state.review = { text, p, category: '' };
-  const group = type => `<p class="muted" style="margin:14px 0 0">${t(type)}</p><div class="chips">` +
-    CATS[type].map(c => `<button type="button" class="chip" data-act="rv-cat" data-v="${esc(c[0])}" aria-pressed="false"><i class="cdot" style="background:${c[2]}"></i>${esc(c[state.lang === 'th' ? 0 : 1])}</button>`).join('') + '</div>';
+  if (p.multi) return toast(t('multi_warn'));
+  const pre = p.income ? INCOME_DEFAULT : '';
+  state.batch = null;
+  state.review = { text, p, category: pre, dateInit: p.date || today };
   $('#modal').innerHTML = `<div class="overlay" id="ovr"><div class="sheet" role="dialog" aria-modal="true" aria-label="${t('new_slip')}">
     <h2>${t('new_slip')}</h2><p class="muted" style="margin:0">${t('rv_hint')}</p>
+    ${p.income ? `<p class="muted" style="margin:6px 0 0;color:var(--inc)">${t('rv_income')}</p>` : ''}
+    ${p.to && !p.income ? `<p class="muted" style="margin:6px 0 0">${t('to')}: <b>${esc(p.to)}</b></p>` : ''}
     <label class="f">${t('amount')}<input class="in" id="r_amount" inputmode="decimal" autocomplete="off" value="${p.amount ? esc(p.amount) : ''}" placeholder="0.00"></label>
     ${p.amount ? '' : `<p class="muted" style="color:var(--danger)">${t('rv_noamt')}</p>`}
     <div class="two">
       <label class="f">${t('date')}<input class="in" type="date" id="r_date" value="${esc(p.date || today)}"></label>
       <label class="f">${t('time')}<input class="in" type="time" id="r_time" value="${esc(p.time || '')}"></label></div>
-    ${group('expense')}${group('income')}
+    ${p.dateUnknown ? `<p class="muted" style="color:var(--exp)">${t('rv_nodate')}</p>` : ''}
+    ${chipGroups(pre)}
     <details style="margin-top:14px"><summary class="muted">${t('rv_text')}</summary><pre style="white-space:pre-wrap;font-size:12px;color:var(--muted)">${esc(text.slice(0, 600))}</pre></details>
-    <button class="btn" id="rvSave" data-act="rv-save" disabled>${t('save')}</button>
+    <button class="btn" id="rvSave" data-act="rv-save" ${pre ? '' : 'disabled'}>${t('save')}</button>
     <button class="btn alt" data-act="rv-cancel">${t('cancel')}</button></div></div>`;
+}
+function openBatch(texts){
+  const seen = [];
+  const items = texts.map(tx => {
+    const p = parseSlip(tx), date = p.date || today;
+    let skip = '';
+    if (p.multi) skip = 'sk_multi';
+    else if (!(p.amount > 0)) skip = 'sk_noamt';
+    else if (isDup(date, p.time, p.amount) || (p.time && seen.some(s => s.d === date && s.t === p.time && Math.abs(s.a - p.amount) < 0.005))) skip = 'sk_dup';
+    if (!skip) seen.push({ d: date, t: p.time, a: p.amount });
+    return { text: tx, p, skip };
+  });
+  const ok = items.filter(i => !i.skip);
+  const pre = ok.length && ok.every(i => i.p.income) ? INCOME_DEFAULT : '';
+  state.review = null;
+  state.batch = { items, category: pre };
+  const li = it => `<li class="${it.skip ? 'skip' : ''}"><span>${esc(it.p.date || today)} ${esc(it.p.time || '')} · ${it.skip ? t(it.skip) : esc(it.p.income ? t('income') : (it.p.to || '—'))}</span><span>${it.p.amount ? (it.p.income ? '+' : '') + money(it.p.amount) : ''}</span></li>`;
+  const title = t('batch_title').replace('{n}', items.length);
+  $('#modal').innerHTML = `<div class="overlay" id="ovr"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <h2>${esc(title)}</h2><p class="muted" style="margin:0">${t('batch_hint')}</p>
+    <ul class="batch">${items.map(li).join('')}</ul>
+    ${chipGroups(pre)}
+    <button class="btn" id="rvSave" data-act="batch-save" ${pre && ok.length ? '' : 'disabled'}>${t('batch_save').replace('{n}', ok.length)}</button>
+    <button class="btn alt" data-act="rv-cancel">${t('cancel')}</button></div></div>`;
+  if (!ok.length) $('#rvSave').disabled = true;
 }
 
 /* ---------- backup / export ---------- */
@@ -592,8 +856,8 @@ function donut(list, type){
 function entryRow(r){
   const sign = r.type === 'income' ? '+' : '−';
   const title = catLabel(r.category);
-  const sub = [r.time, r.note].filter(Boolean).join(' · ');
-  return `<button class="row" data-act="edit" data-id="${esc(r.id)}">
+  const sub = [r.time, r.party, r.note].filter(Boolean).join(' · ');
+  return `<button class="row${r._p ? ' pending' : ''}" data-act="edit" data-id="${esc(r.id)}">
     <span class="dot" style="background:${catColor(r.category)}"></span>
     <span class="main"><span class="t" style="display:block">${esc(title)}</span><span class="s">${esc(sub)}</span></span>
     <span class="amt ${r.type === 'income' ? 'inc' : 'exp'}">${sign}${money(r.amount)}</span></button>`;
@@ -727,7 +991,7 @@ const closeModal = () => { $('#modal').innerHTML = ''; };
 /* ---------- actions ---------- */
 async function guarded(fn){
   if (state.busy) return; state.busy = true;
-  try { await fn(); } catch(e){ toast((configured() ? t('net_err') + ': ' : '') + e.message); } finally { state.busy = false; }
+  try { await fn(); } catch(e){ toast(e.message); } finally { state.busy = false; }
 }
 const actions = {
   tab: el => { state.view = el.dataset.v; render(); window.scrollTo(0, 0); },
@@ -744,17 +1008,17 @@ const actions = {
     const f = readForm('a_');
     if (!(parseFloat(f.amount.replace(/,/g, '')) > 0)) return toast(t('amount'));
     const e = await dataAdd(f);
-    toast(t('saved')); state.day = e.date; state.view = 'day'; await refresh(true); render();
+    toast(t('saved')); state.day = e.date; state.view = 'day'; render();
   }),
   'edit-save': el => guarded(async () => {
     const f = readForm('e_');
     await dataUpdate(el.dataset.id, f);
-    closeModal(); toast(t('updated')); await refresh(true);
+    closeModal(); toast(t('updated')); render();
   }),
   'edit-del': el => guarded(async () => {
     if (!confirm(t('confirm_del'))) return;
     await dataDelete(el.dataset.id);
-    closeModal(); toast(t('deleted')); await refresh(true);
+    closeModal(); toast(t('deleted')); render();
   }),
   'paste-preview': () => guarded(async () => {
     const text = $('#p_text').value; if (!text.trim()) return;
@@ -763,18 +1027,21 @@ const actions = {
       <div><span>${t('amount')}</span><span>${p.amount ? money(p.amount) : u('')}</span></div>
       <div><span>${t('date')}</span><span>${u(p.date)}</span></div>
       <div><span>${t('time')}</span><span>${u(p.time)}</span></div>
-      <div><span>${t('from')}</span><span>${u(p.from)}</span></div>
-      <div><span>${t('to')}</span><span>${u(p.to)}</span></div></div>`;
+      <div><span>${t('to')}</span><span>${u(p.income ? '' : p.to)}</span></div>
+      ${p.income ? `<div><span>${t('income')}</span><span>✓</span></div>` : ''}
+      ${p.multi ? `<div style="color:var(--danger)"><span>${t('multi_warn')}</span></div>` : ''}</div>`;
   }),
   'paste-save': () => guarded(async () => {
     const text = $('#p_text').value; if (!text.trim()) return;
-    const p = parseSlip(text), category = $('#p_cat').value, type = typeOfCat(category);
+    const p = parseSlip(text), category = $('#p_cat').value;
+    if (p.multi) return toast(t('multi_warn'));
     if (!(p.amount > 0)) return toast(t('rv_noamt'));
     const date = p.date || today;
     if (isDup(date, p.time, p.amount) && !confirm(t('dup_ask'))) return;
-    const party = type === 'income' ? (p.from || p.to) : (p.to || p.from);
-    const e = await dataAdd({ amount: p.amount, date, time: p.time, category, type, party, text: text.slice(0, 600) });
-    toast(t('saved')); state.day = e.date; state.view = 'day'; await refresh(true); render();
+    const type = p.income || typeOfCat(category) === 'income' ? 'income' : 'expense';
+    const e = await dataAdd({ amount: p.amount, date, time: p.time, category, type, party: type === 'income' ? p.from : p.to,
+      note: p.date ? '' : DATE_WARN, text: text.slice(0, 600) });
+    toast(t('saved')); state.day = e.date; state.view = 'day'; render();
   }),
   'set-save': () => guarded(async () => {
     const prev = { url: state.url, key: state.key };
@@ -782,27 +1049,29 @@ const actions = {
     try {
       const r = await apiGet({ action: 'ping' });
       if (!r.ok) throw new Error(r.error || '');
-    } catch (e) { state.url = prev.url; state.key = prev.key; throw e; }
+    } catch (e) { state.url = prev.url; state.key = prev.key; throw new Error(t('net_err') + ': ' + e.message); }
     store.set('sb_url', state.url); store.set('sb_key', state.key);
-    state.rows = store.get('sb_rows', []);
+    state.server = store.get('sb_rows', []); recompute();
     toast(t('set_ok')); await refresh(true); state.view = 'day'; render();
   }),
   disconnect: () => {
-    if (!confirm(t('disc_confirm'))) return;
+    const n = state.queue.length;
+    if (!confirm(t('disc_confirm') + (n ? '\n' + t('disc_queue').replace('{n}', n) : ''))) return;
     state.url = ''; state.key = ''; store.set('sb_url', ''); store.set('sb_key', '');
-    state.rows = loadLocal(); render();
+    state.queue = []; persistQueue(); state.server = []; recompute(); paintSyncbar(); render();
   },
   'export-csv': () => exportCSV(),
   'export-json': () => download('slipbook-backup-' + today + '.json', 'application/json',
     JSON.stringify({ app: 'slipbook', v: 1, exportedAt: new Date().toISOString(), rows: loadLocal() })),
   'import-json': () => { const f = $('#importFile'); if (f) f.click(); },
   'rv-cat': el => {
-    if (!state.review) return;
-    state.review.category = el.dataset.v;
+    const tg = state.batch || state.review; if (!tg) return;
+    tg.category = el.dataset.v;
     document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el ? 'true' : 'false'));
-    $('#rvSave').disabled = false;
+    const ok = !state.batch || state.batch.items.some(i => !i.skip);
+    $('#rvSave').disabled = !ok;
   },
-  'rv-cancel': () => { state.review = null; closeModal(); },
+  'rv-cancel': () => { state.review = null; state.batch = null; closeModal(); },
   'rv-save': () => guarded(async () => {
     const rv = state.review; if (!rv || !rv.category) return;
     const f = { amount: $('#r_amount').value.trim(), date: $('#r_date').value, time: $('#r_time').value, category: rv.category };
@@ -810,12 +1079,30 @@ const actions = {
     if (!(amt > 0)) return toast(t('amount'));
     if (!f.date) return toast(t('date'));
     if (isDup(f.date, f.time, amt) && !confirm(t('dup_ask'))) return;
-    f.type = typeOfCat(rv.category);
-    f.party = f.type === 'income' ? (rv.p.from || rv.p.to) : (rv.p.to || rv.p.from);
+    f.type = rv.p.income || typeOfCat(rv.category) === 'income' ? 'income' : 'expense';
+    f.party = f.type === 'income' ? rv.p.from : rv.p.to;
+    f.note = rv.p.dateUnknown && f.date === rv.dateInit ? DATE_WARN : '';
     f.text = rv.text.slice(0, 600);
     await dataAdd(f);
     state.review = null; closeModal();
-    toast(t('saved')); state.day = f.date; state.view = 'day'; await refresh(true); render();
+    toast(t('saved')); state.day = f.date; state.view = 'day'; render();
+  }),
+  'batch-save': () => guarded(async () => {
+    const b = state.batch; if (!b || !b.category) return;
+    let n = 0, last = '';
+    for (const it of b.items) {
+      if (it.skip) continue;
+      const p = it.p;
+      const type = p.income || typeOfCat(b.category) === 'income' ? 'income' : 'expense';
+      const e = await dataAdd({ amount: p.amount, date: p.date || today, time: p.time, category: b.category, type,
+        party: type === 'income' ? p.from : p.to, note: p.date ? '' : DATE_WARN, text: it.text.slice(0, 600) });
+      n++; last = e.date;
+    }
+    const skipped = b.items.length - n;
+    state.batch = null; closeModal();
+    toast(t('batch_done').replace('{n}', n) + (skipped ? ' · ' + t('skipped') + ' ' + skipped : ''));
+    if (last) { state.day = last; state.view = 'day'; }
+    render();
   })
 };
 document.addEventListener('click', ev => {
@@ -831,13 +1118,17 @@ document.addEventListener('change', ev => {
   }
 });
 $('#btnSync').addEventListener('click', () => refresh(false));
+$('#syncbar').addEventListener('click', () => { if (state.syncFail) flush(); });
+window.addEventListener('online', () => flush());
 $('#btnLang').addEventListener('click', () => { state.lang = state.lang === 'th' ? 'en' : 'th'; store.set('sb_lang', state.lang); render(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(true); });
 
 /* ---------- start ---------- */
-state.rows = configured() ? store.get('sb_rows', []) : loadLocal();
+state.server = configured() ? store.get('sb_rows', []) : [];
+recompute();
 try { if (!configured() && navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
 render();
+paintSyncbar();
 refresh(true);
 handleIncoming();
 window.addEventListener('hashchange', handleIncoming);
