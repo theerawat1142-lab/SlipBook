@@ -255,7 +255,21 @@ const locale = () => state.lang === 'th' ? 'th-TH' : 'en-GB';
 const fmtDate = (iso, o) => parseISO(iso).toLocaleDateString(locale(), o || { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const catOf = name => catIndex[key(name)] || null;
 const catLabel = name => { const c = catOf(name); return c ? c[state.lang] : (name || t('no_cat')); };
-const catColor = name => (catOf(name) || {}).color || '#64748b';
+/* categories typed by hand get their own distinct colours (stable per name; no two share one while the palette lasts) */
+const CUSTOM_COLORS = ['#0284c7', '#4338ca', '#a21caf', '#92400e', '#10b981', '#ca8a04', '#84cc16', '#f43f5e'];
+let customMap = {};
+function rebuildColors(){
+  const names = [...new Set(state.rows.map(r => r.category || '').filter(n => n && !catOf(n)))].sort();
+  const used = new Set(), map = {};
+  names.forEach(n => {
+    let h = 0; for (const ch of n) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    let i = h % CUSTOM_COLORS.length, k = 0;
+    while (used.has(i) && k++ < CUSTOM_COLORS.length) i = (i + 1) % CUSTOM_COLORS.length;
+    used.add(i); map[key(n)] = CUSTOM_COLORS[i];
+  });
+  customMap = map;
+}
+const catColor = name => (catOf(name) || {}).color || customMap[key(name)] || '#64748b';
 const sum = (list, type) => list.filter(r => r.type === type).reduce((a, r) => a + r.amount, 0);
 
 /* ---------- API ---------- */
@@ -958,8 +972,8 @@ function renderNav(){
 function render(){
   document.documentElement.lang = state.lang;
   $('#btnLang').textContent = state.lang === 'th' ? 'EN' : 'ไทย';
-  renderNav();
-  const v = { day: viewDay, month: viewMonth, add: viewAdd, settings: viewSettings }[state.view];
+  renderNav(); rebuildColors();
+  const v ={ day: viewDay, month: viewMonth, add: viewAdd, settings: viewSettings }[state.view];
   $('#view').innerHTML = v();
   if (state.view === 'add' && state.addMode === 'manual') bindTypeToggle('a_');
 }
